@@ -1,7 +1,7 @@
 # Foursome design notes
 
 ## Parameters
-139 parameters, ids / order permanent once released (append only). 0 is the master Volume. Then 11 globals, then four
+136 parameters, ids / order permanent once released (append only). 0 is the master Volume. Then 11 globals, then four
 identical 31-parameter channel blocks (`chParam(ch, field)` in params.h), then the CHANNEL page selector (last).
 
 ## Engine (engine.h)
