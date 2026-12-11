@@ -1,0 +1,16 @@
+{
+  "name": "Foursome",
+  "manufacturer": "Stephane Schmitz",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "SzFs",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/foursome-arm32.so",
+  "file64": "VST/foursome-arm64.so",
+  "description": "Foursome: four independent analogue-style synth channels (VCO, 24 dB ladder low-pass filter, VCA, ADSR, LFO) that can be played separately, stacked, round-robin or as a 4-voice polyphonic synth. Moog-style transistor-ladder filter with self-oscillation, 0/50/100% key tracking, FM and sync between channels.",
+  "author": "Stephane Schmitz",
+  "license": "GPL-3.0-only"
+}
