@@ -69,13 +69,13 @@ public:
         const float S = G3_ * beta_ * z_[0] + G2_ * beta_ * z_[1] + G_ * beta_ * z_[2] + beta_ * z_[3];
         float u = (x * drive - k_ * S) / (1.0f + k_ * G4_);
         // four stages, each fed through tanh
-        float in = fastTanh(u);
+        float in = fastTanh(u * 0.5f) * 2.0f;                       // knee at about +-1: clean at normal levels, saturating when driven
         float y[4];
         for (int i = 0; i < 4; ++i)
         {
             y[i] = G_ * in + beta_ * z_[i];
             z_[i] = 2.0f * y[i] - z_[i];
-            in = fastTanh(y[i]);
+            in = fastTanh(y[i] * 0.5f) * 2.0f;
         }
         y4_ = y[3];
         return y4_ * makeup_ / (drive > 1.0f ? std::sqrt(drive) : 1.0f);

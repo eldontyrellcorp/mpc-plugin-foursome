@@ -11,7 +11,7 @@ namespace foursome {
 
 enum Global
 {
-    gVolume = 0, gTune, gPlaymode, gDrive, gBassLoss, gSelect, gIntClock, gTempo, gBendRange, gRefTone,
+    gVolume = 0, gTune, gPlaymode, gDrive, gBassLoss, gSelect, gIntClock, gTempo, gBendRange, gRefTone, gAnalog,
     kNumGlobal
 };
 

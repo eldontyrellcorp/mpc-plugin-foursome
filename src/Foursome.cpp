@@ -41,6 +41,7 @@ public:
         addParam(mpc::intParam("tempo", "Tempo", 40, 240, 120, "BPM"));
         addParam(mpc::intParam("bend", "Bend Range", 1, 12, 2, "st"));
         flag("ref", "440 Hz", false);
+        knob("analog", "Analog", 64);
 
         // ---- the four channels -----------------------------------------------------------------------
         const std::vector<std::string> midi = { "Omni", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };

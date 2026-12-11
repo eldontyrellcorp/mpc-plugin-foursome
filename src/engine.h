@@ -58,6 +58,11 @@ constexpr int kSeqs[kNumSeq][16] = {
 
 inline float exp2f_(float x) { return std::exp2(x); }
 
+// Each oscillator is calibrated by hand with trimpots on the real thing, so each has its own small error:
+// a tuning offset (cents) and a V/octave scale error (fraction), both scaled by the Analog knob.
+constexpr float kTuneErrCents[kChannels] = { 3.4f, -5.1f, 5.6f, -2.3f };
+constexpr float kScaleErr[kChannels] = { 0.0011f, -0.0016f, 0.0009f, -0.0007f };
+
 struct Chan
 {
     // ---- audio
@@ -67,6 +72,8 @@ struct Chan
     MoogLadder filt;
     Decimator2x dec;
     float dcX = 0.0f, dcY = 0.0f;
+    float oscOut = 0.0f;                  // the raw oscillator output (neighbouring oscillators pull on each other)
+    float drift = 0.0f, drift2 = 0.0f;    // slow random pitch wander, normalised
     float prevOut = 0.0f;                 // this channel's last (internal-rate) output: the FM source for the next one
     // ---- LFO
     float lfoPhase = 0.0f, lfoVal = 0.0f, lfoHeld = 0.0f;
@@ -106,7 +113,7 @@ public:
         {
             Chan& c = ch_[i];
             c.osc.reset(0.13f * (float)i); c.env.kill(); c.filt.reset(); c.dec.reset();
-            c.dcX = c.dcY = c.prevOut = 0.0f; c.gate = c.sounding = false; c.gateLevel = 0.0f; c.amp = 0.0f;
+            c.dcX = c.dcY = c.prevOut = c.oscOut = 0.0f; c.drift = c.drift2 = 0.0f; c.gate = c.sounding = false; c.gateLevel = 0.0f; c.amp = 0.0f;
             c.lfoPhase = 0.0f; c.lfoVal = 0.0f; c.noise.s = 22222u + 7919u * (uint32_t)i; c.lfoHeld = 0.0f;
             c.trigPrev = 0.0f;
             seqOn_[i] = false;
@@ -176,8 +183,8 @@ public:
             const float m = masterGain_;
             float outL = sl * m, outR = sr * m;
             if (E_[gRefTone] >= 0.5f) { const float t = 0.2f * std::sin(refPh_); refPh_ += 6.2831853f * 440.0f / sr_; if (refPh_ > 6.2831853f) refPh_ -= 6.2831853f; outL += t; outR += t; }
-            l[i] += fastTanh(outL * 0.9f) / 0.9f;
-            if (r) r[i] += fastTanh(outR * 0.9f) / 0.9f;
+            l[i] += fastTanh(outL);
+            if (r) r[i] += fastTanh(outR);
         }
     }
 
@@ -342,12 +349,17 @@ private:
         const bool snap = snap_; snap_ = false;
         const float a = smoothA_;
         const float master = E_[gVolume] / 127.0f;
-        masterGain_ = master * master * 1.2f;
+        masterGain_ = master * master * 1.35f;
         const float masterSemis = E_[gTune] / 100.0f;
         const int bendRange = (int)std::lround(E_[gBendRange]);
         const float drive = 0.5f + 2.5f * (E_[gDrive] / 127.0f);
         drive_ = drive;
         const float comp = E_[gBassLoss] / 127.0f;
+        const float an = E_[gAnalog] / 127.0f;
+        analog_ = an;
+        // drift: low-passed noise (0.15 Hz) plus a faint faster wobble (3 Hz), unit rms each
+        const float dA = std::exp(-6.2831853f * 0.15f / ctrlRate_), dB = std::exp(-6.2831853f * 3.0f / ctrlRate_);
+        const float dGa = std::sqrt(3.0f * (1.0f + dA) / (1.0f - dA)), dGb = std::sqrt(3.0f * (1.0f + dB) / (1.0f - dB));
         if (sequencerNeeded()) sequencers();
         const double ppq = perf_.ppq + (double)sampleInChunk * perf_.bpm / (60.0 * (double)sr_);
 
@@ -410,6 +422,13 @@ private:
             else semis = c.pitch + (oc == ocSub32 ? -24.0f : oc == oc16 ? -12.0f : oc == oc8 ? 0.0f : 12.0f);
             c.tune = lerpSnap(c.tune, P(fTune), a, snap);
             semis += c.tune + masterSemis;
+            if (an > 0.0f)
+            {
+                c.drift = dA * c.drift + (1.0f - dA) * c.noise.next();
+                c.drift2 = dB * c.drift2 + (1.0f - dB) * c.noise.next();
+                const float cents = kTuneErrCents[i] + 2.6f * dGa * c.drift + 0.35f * dGb * c.drift2;      // cents
+                semis += an * (cents * 0.01f) + an * (semis - 69.0f) * kScaleErr[i];
+            }
             if (P(fBend) >= 0.5f) semis += perf_.bend * (float)bendRange;
             semis += 36.0f * (P(fVcoEg) / 63.0f) * env;
             const float lfoI = P(fVcoLfo) / 63.0f;                                  // + pitch, - pulse width
@@ -468,13 +487,21 @@ private:
         Chan& c = ch_[idx];
         float semis = c.baseSemis;
         if (c.fmPitch != 0.0f) semis += c.fmPitch * ch_[idx - 1].prevOut;
-        const float hz = 440.0f * exp2f_((semis - 69.0f) * (1.0f / 12.0f));
-        float dt = hz / fs_; if (dt > 0.45f) dt = 0.45f; if (dt < 1e-6f) dt = 1e-6f;
+        float hz = 440.0f * exp2f_((semis - 69.0f) * (1.0f / 12.0f));
+        float pull = 1.0f;
+        if (analog_ > 0.0f)
+        {
+            const float r = hz * (1.0f / 8000.0f);
+            hz *= 1.0f - 0.012f * analog_ * r * r;                                    // the exponential converter flattens at high pitch
+            pull = 1.0f + 0.0012f * analog_ * ch_[(idx + kChannels - 1) % kChannels].oscOut;   // neighbouring oscillators pull on each other
+        }
+        float dt = hz * pull / fs_; if (dt > 0.45f) dt = 0.45f; if (dt < 1e-6f) dt = 1e-6f;
         const float duty = std::max(c.duty, 2.0f * dt);
         float x;
-        if (c.sync && idx > 0 && ch_[idx - 1].osc.wrapped()) x = c.osc.nextSynced(c.wave, dt, duty, ch_[idx - 1].osc.wrapFrac());
-        else if (c.sync && idx > 0) x = c.osc.nextSynced(c.wave, dt, duty, -1.0f);
-        else x = c.osc.next(c.wave, dt, duty);
+        if (c.sync && idx > 0 && ch_[idx - 1].osc.wrapped()) x = c.osc.nextSynced(c.wave, dt, duty, ch_[idx - 1].osc.wrapFrac(), analog_);
+        else if (c.sync && idx > 0) x = c.osc.nextSynced(c.wave, dt, duty, -1.0f, analog_);
+        else x = c.osc.next(c.wave, dt, duty, analog_);
+        c.oscOut = x;
         if (c.noiseWave) x = c.noise.next();
         if (c.fmCut != 0.0f) c.filt.set(c.cutHz * exp2f_(c.fmCut * ch_[idx - 1].prevOut * 2.0f), fs_, c.kLoop, E_[gBassLoss] / 127.0f);
         float y = c.filt.process(x * c.level, drive_);
@@ -490,7 +517,7 @@ private:
     Chan ch_[kChannels];
     bool snap_ = true;
     uint32_t clock_ = 0, ageCounter_ = 0;
-    float masterGain_ = 0.5f, drive_ = 1.0f, refPh_ = 0.0f;
+    float masterGain_ = 0.5f, drive_ = 1.0f, refPh_ = 0.0f, analog_ = 0.0f;
 
     // group state, indexed by group leader
     Held held_[kChannels][16] = {};

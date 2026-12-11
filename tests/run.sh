@@ -12,4 +12,6 @@ $CXX -std=c++17 -O2 -Wall -I"$SDK/framework" -Isrc tests/filter_test.cpp -o buil
 $CXX -std=c++17 -O2 -Wall -I"$SDK/framework" -Isrc tests/sound_test.cpp -ldl -o build/tests/sound_test
 echo "=== filter"; ./build/tests/filter_test | tail -3
 echo "=== sound"; ./build/tests/sound_test build/native/foursome.so build/tests
+$CXX -std=c++17 -O2 -I"$SDK/framework" -Isrc tests/preset_levels.cpp -ldl -o build/tests/preset_levels
+echo "=== presets"; ./build/tests/preset_levels build/native/foursome.so build/levels.json | tail -1
 echo "=== host_sim"; "$SDK/.sdk-tools/host_sim" build/native/foursome.so test --seconds 3 --notes 36 --wav build/test.wav | tail -1

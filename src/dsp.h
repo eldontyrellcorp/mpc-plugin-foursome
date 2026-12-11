@@ -34,6 +34,21 @@ inline float polyBlamp(float t, float dt)
 
 enum Wave { wSine = 0, wTri, wSaw, wPulse };
 
+// The analogue triangle-to-sine converter: the triangle core is bent by a differential-pair-like tanh, which
+// leaves the small odd-harmonic residue (about -37 dB, 1-2 % THD) of the real circuit. shape 0 = a perfect
+// sine, 1 = the converter.
+inline float sineShaped(float p, float shape)
+{
+    const float ideal = std::sin(kTwoPi * p);
+    if (shape <= 0.0f) return ideal;
+    const float t = p < 0.25f ? 4.0f * p : (p < 0.75f ? 2.0f - 4.0f * p : 4.0f * p - 4.0f);     // triangle, 0 at p = 0, peak at 0.25
+    const float x = 1.4f * t, x2 = x * x;
+    const float th = x * (27.0f + x2) / (27.0f + 9.0f * x2);                                    // rational tanh
+    const float a = 1.4f, a2 = a * a;
+    const float norm = a * (27.0f + a2) / (27.0f + 9.0f * a2);
+    return ideal + shape * (th / norm - ideal);
+}
+
 // ---- main oscillator ------------------------------------------------------------------------------
 // Free-running or hard-synced (the slave). Output of a slave is delayed by one sample so the BLEP of
 // a sync reset can also correct the sample before it.
@@ -46,16 +61,16 @@ public:
     float phase() const { return phase_; }
 
     // advance one sample; dt = frequency / rate, duty 0..1 for pulse
-    float next(int wave, float dt, float duty)
+    float next(int wave, float dt, float duty, float shape = 0.0f)
     {
         phase_ += dt;
         wrapped_ = false;
         if (phase_ >= 1.0f) { phase_ -= 1.0f; wrapped_ = true; wrapFrac_ = phase_ / dt; }
-        return value(wave, phase_, dt, duty);
+        return value(wave, phase_, dt, duty, shape);
     }
 
     // slave: `masterWrapFrac` >= 0 when the master wrapped in this sample
-    float nextSynced(int wave, float dt, float duty, float masterWrapFrac)
+    float nextSynced(int wave, float dt, float duty, float masterWrapFrac, float shape = 0.0f)
     {
         const float before = phase_;
         phase_ += dt;
@@ -68,10 +83,10 @@ public:
             // the slave's own value at the reset instant (before) vs the restarted wave at 0
             float pOld = before + dt * (1.0f - f);
             if (pOld >= 1.0f) pOld -= 1.0f;
-            const float vOld = naive(wave, pOld, duty), vNew = naive(wave, 0.0f, duty);
+            const float vOld = naive(wave, pOld, duty, shape), vNew = naive(wave, 0.0f, duty, shape);
             const float step = vNew - vOld;
             phase_ = dt * f;
-            const float cur = valueAfterReset(wave, phase_, dt, duty);
+            const float cur = valueAfterReset(wave, phase_, dt, duty, shape);
             // 2-point polyBLEP of the reset step: half on the sample before, half after
             const float corrPrev = 0.5f * step * f * f;
             const float corrCur = -0.5f * step * (1.0f - f) * (1.0f - f);
@@ -81,28 +96,28 @@ public:
         else
         {
             out = havePending_ ? pending_ : 0.0f;
-            pending_ = value(wave, phase_, dt, duty);
+            pending_ = value(wave, phase_, dt, duty, shape);
         }
         havePending_ = true;
         return out;
     }
 
 private:
-    static float naive(int wave, float p, float duty)
+    static float naive(int wave, float p, float duty, float shape)
     {
         switch (wave)
         {
-            case wSine: return std::sin(kTwoPi * p);
+            case wSine: return sineShaped(p, shape);
             case wTri:  return 4.0f * std::fabs(p - 0.5f) - 1.0f;
             case wSaw:  return 2.0f * p - 1.0f;
             default:    return p < duty ? 1.0f : -1.0f;
         }
     }
-    static float value(int wave, float p, float dt, float duty)
+    static float value(int wave, float p, float dt, float duty, float shape)
     {
         switch (wave)
         {
-            case wSine: return std::sin(kTwoPi * p);
+            case wSine: return sineShaped(p, shape);
             case wTri:
             {
                 float v = 4.0f * std::fabs(p - 0.5f) - 1.0f;
@@ -122,7 +137,7 @@ private:
     }
 
     // the same wave, but without the correction for a natural wrap at phase 0 (a reset's step is corrected separately)
-    static float valueAfterReset(int wave, float p, float dt, float duty)
+    static float valueAfterReset(int wave, float p, float dt, float duty, float shape)
     {
         switch (wave)
         {
@@ -138,7 +153,7 @@ private:
                 float q = p - duty; if (q < 0.0f) q += 1.0f;
                 return (p < duty ? 1.0f : -1.0f) - polyBlep(q, dt);
             }
-            default: return std::sin(kTwoPi * p);
+            default: return sineShaped(p, shape);
         }
     }
 

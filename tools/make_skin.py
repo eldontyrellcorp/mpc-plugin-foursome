@@ -498,13 +498,14 @@ def build_panel(tab):
     rot(tab, "Select", 466, y0 + 14, [str(i) for i in range(1, 17)], 70, leg=9.0)
     silk(bg, 466 + 180, y0 + 52, "1-4  NOTES", 8.5, colour=SILK_DIM, kind="medium", anchor="lm")
     silk(bg, 466 + 180, y0 + 68, "5-16  SEQUENCES", 8.5, colour=SILK_DIM, kind="medium", anchor="lm")
-    section(bg, 730, y0, 730 + 150, y0 + 130, "FILTER CHARACTER")
+    section(bg, 730, y0, 730 + 222, y0 + 130, "CHARACTER")
     knob(tab, "Filter Drive", 738, y0 + 20, "m", "DRIVE")
     knob(tab, "Res Comp", 806, y0 + 20, "m", "BASS COMP")
-    section(bg, 888, y0, 888 + 200, y0 + 130, "CLOCK / BEND")
-    toggle(tab, "Int Clock", 896, y0 + 24, "INT CLK")
-    knob(tab, "Tempo", 944, y0 + 20, "m", "TEMPO")
-    knob(tab, "Bend Range", 1012, y0 + 20, "m", "BEND")
+    knob(tab, "Analog", 874, y0 + 20, "m", "ANALOG")
+    section(bg, 960, y0, 960 + 200, y0 + 130, "CLOCK / BEND")
+    toggle(tab, "Int Clock", 968, y0 + 24, "INT CLK")
+    knob(tab, "Tempo", 1016, y0 + 20, "m", "TEMPO")
+    knob(tab, "Bend Range", 1084, y0 + 20, "m", "BEND")
     # Q-Links: a column per channel
     tab.ql(3, ["Ch%d Cutoff" % (c + 1) for c in range(4)])
     tab.ql(2, ["Ch%d Resonance" % (c + 1) for c in range(4)])
@@ -556,7 +557,7 @@ def build_setup(tab):
         line(d, (24, y + 76), (1256, y + 76), (50, 50, 54), 0.8)
     for ch in range(kChannels):
         pass
-    tab.ql(3, ["Volume", "Master Tune", "Filter Drive", "Res Comp"])
+    tab.ql(3, ["Volume", "Master Tune", "Filter Drive", "Analog"])
     tab.ql(2, ["Tempo", "Bend Range", "Select", "Playmode"])
     tab.qbounds = ["0 50 1280 490"] * 4
     use_big(False)

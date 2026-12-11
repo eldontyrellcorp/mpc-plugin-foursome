@@ -94,6 +94,7 @@ struct Host
         else if (i == gDrive || i == gBassLoss) n = v / 127.0f;
         else if (i == gSelect) n = (v - 1.0f) / 15.0f;
         else if (i == gIntClock || i == gRefTone) n = v;
+        else if (i == gAnalog) n = v / 127.0f;
         else if (i == gTempo) n = (v - 40.0f) / 200.0f;
         else if (i == gBendRange) n = (v - 1.0f) / 11.0f;
         else if (i == kChannelSel) n = v / 3.0f;
@@ -212,7 +213,7 @@ int main(int argc, char** argv)
     std::vector<float> R;
 
     // ---- pitch and the octave switch
-    h.resetAll(); h.set(gPlaymode, pmMono1); only(h, 0); h.set(chParam(0, fWave), wvSine); h.set(chParam(0, fCutoff), 127); h.set(chParam(0, fSus), 127);
+    h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmMono1); only(h, 0); h.set(chParam(0, fWave), wvSine); h.set(chParam(0, fCutoff), 127); h.set(chParam(0, fSus), 127);
     { auto x = play(h, { 69 }); const double f = peakHz(x, 100, 2000); CHECK(std::fabs(1200 * std::log2(f / 440.0)) < 3.0, "A (8') sine plays %.2f Hz (440)", f); release(h, { 69 }); }
     for (auto [oc, mul] : { std::pair<int, double>{ ocSub32, 0.25 }, { oc16, 0.5 }, { oc4, 2.0 } })
     {
@@ -225,7 +226,7 @@ int main(int argc, char** argv)
       CHECK(std::fabs(f1 - f2) < 2.0, "HI: fixed pitch, %.1f Hz for both notes (%.1f)", f1, f2); }
 
     // ---- the filter, driven by the oscillator: cutoff law and 24 dB slope with noise as the source
-    h.resetAll(); h.set(gPlaymode, pmMono1); only(h, 0); h.set(chParam(0, fWave), wvNoise); h.set(chParam(0, fTrack), 0); h.set(chParam(0, fSus), 127);
+    h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmMono1); only(h, 0); h.set(chParam(0, fWave), wvNoise); h.set(chParam(0, fTrack), 0); h.set(chParam(0, fSus), 127);
     {
         h.set(chParam(0, fCutoff), 127); auto open = play(h, { 60 }, 1200, 0, 300); release(h, { 60 });
         h.set(chParam(0, fCutoff), 63); auto x = play(h, { 60 }, 1200, 0, 300); release(h, { 60 });
@@ -238,7 +239,7 @@ int main(int argc, char** argv)
     }
 
     // ---- self-oscillation tracks the keyboard at 100 %
-    h.resetAll(); h.set(gPlaymode, pmMono1); only(h, 0); h.set(chParam(0, fWave), wvSine); h.set(chParam(0, fOctave), ocSub32); h.set(chParam(0, fCutoff), 70); h.set(chParam(0, fRes), 127);
+    h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmMono1); only(h, 0); h.set(chParam(0, fWave), wvSine); h.set(chParam(0, fOctave), ocSub32); h.set(chParam(0, fCutoff), 70); h.set(chParam(0, fRes), 127);
     h.set(chParam(0, fTrack), 2); h.set(chParam(0, fSus), 127); h.set(chParam(0, fVcaMode), vcaOn);
     {
         double prev = 0; bool ok = true; std::string txt;
@@ -256,7 +257,7 @@ int main(int argc, char** argv)
       const double fa = peakHz(a, 30, 12000), fb = peakHz(b, 30, 12000); CHECK(std::fabs(1200 * std::log2(fa / fb)) < 15, "0%% tracking: same pitch for two notes (%.0f, %.0f Hz)", fa, fb); }
 
     // ---- play modes
-    h.resetAll(); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127);
+    h.resetAll(); h.set(gAnalog, 0); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127);
     {
         h.set(gPlaymode, pmPoly1);
         auto x = play(h, { 48, 55, 60, 64 }, 800);
@@ -295,7 +296,7 @@ int main(int argc, char** argv)
         CHECK(r3r > 3 * rms(l4), "Mono 2: the fourth note is on channel 4 (right) (L %.3f R %.3f)", rms(l4), r3r); (void)l2; (void)l3r;
     }
     {   // routing by MIDI channel: channel 2 listens on MIDI channel 3 only
-        h.resetAll(); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127);
+        h.resetAll(); h.set(gAnalog, 0); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127);
         for (int c = 0; c < kChannels; ++c) { h.set(chParam(c, fPan), c == 1 ? 63.0f : -64.0f); h.set(chParam(c, fMidi), c == 1 ? 3.0f : 1.0f); }
         std::vector<float> rr;
         auto a = play(h, { 60 }, 500, 2, 250, &rr);     // MIDI channel 3
@@ -307,7 +308,7 @@ int main(int argc, char** argv)
     }
 
     // ---- sync between channels
-    h.resetAll(); only(h, 1); h.set(chParam(0, fWave), wvSaw); h.set(chParam(1, fWave), wvSaw); h.set(gPlaymode, pmMono1);
+    h.resetAll(); h.set(gAnalog, 0); only(h, 1); h.set(chParam(0, fWave), wvSaw); h.set(chParam(1, fWave), wvSaw); h.set(gPlaymode, pmMono1);
     h.set(chParam(0, fCutoff), 127); h.set(chParam(1, fCutoff), 127); h.set(chParam(1, fTune), 7); h.set(chParam(1, fOctave), oc4);
     h.set(chParam(0, fVol), 0); h.set(chParam(1, fVol), 127); h.set(chParam(0, fSus), 127); h.set(chParam(1, fSus), 127);
     {
@@ -323,18 +324,59 @@ int main(int argc, char** argv)
 
     // ---- FM, LFO sync/clock, TRIG and sequences, aftertouch: finite and audible
     {
-        h.resetAll(); setAll(h, fSus, 127);
+        h.resetAll(); h.set(gAnalog, 0); setAll(h, fSus, 127);
         h.set(chParam(1, fFm), -40); h.set(chParam(2, fFm), 40); h.set(chParam(1, fSync), 2); h.set(chParam(2, fClock), 1);
         auto x = play(h, { 48, 52, 55 }, 800); bool fin = true; for (float v : x) if (!std::isfinite(v)) fin = false;
         CHECK(fin && rms(x) > 0.01, "FM / LFO sync / clock: finite and audible (rms %.3f)", rms(x)); release(h, { 48, 52, 55 });
-        h.resetAll(); h.set(gSelect, 7); h.set(chParam(0, fTrig), 1); auto s = h.run(SR); CHECK(rms(s) > 0.005, "TRIG + sequence 7 plays on its own (rms %.3f)", rms(s));
+        h.resetAll(); h.set(gAnalog, 0); h.set(gSelect, 7); h.set(chParam(0, fTrig), 1); auto s = h.run(SR); CHECK(rms(s) > 0.005, "TRIG + sequence 7 plays on its own (rms %.3f)", rms(s));
         h.set(chParam(0, fTrig), 0); h.run(SR / 4); h.set(chParam(0, fTrig), 1); h.run(SR / 20); h.set(chParam(0, fTrig), 0); auto q = h.run(SR); q.erase(q.begin(), q.begin() + SR / 2);
         CHECK(rms(q) < 0.002, "a second TRIG press stops the sequence (rms %.4f)", rms(q));
         h.set(gSelect, 2); h.set(chParam(0, fTrig), 1); auto t = h.run(SR / 2); CHECK(rms(t) > 0.01, "TRIG with Select 2 plays a held note (rms %.3f)", rms(t)); h.set(chParam(0, fTrig), 0); h.run(SR / 2);
     }
 
+    // ---- analogue character: sine converter, per-channel calibration, drift
+    {
+        h.resetAll(); h.set(gPlaymode, pmMono1); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127); only(h, 0); h.set(gDrive, 0);
+        // 5th harmonic relative to the fundamental (dB): the converter's fingerprint; the filter's own gentle saturation is 3rd-order
+        auto h5 = [&](float analog)
+        {
+            h.set(gAnalog, analog); auto x = play(h, { 69 }, 1700, 0, 400); release(h, { 69 });
+            auto m = spectrum(x); const double bin = (double)SR / (double)(m.size() * 2);
+            auto pw = [&](double f) { double e = 0; const size_t k = (size_t)(f / bin + 0.5); const size_t w = (size_t)(f * 0.012 / bin) + 6; for (size_t j = k - w; j <= k + w; ++j) e += m[j] * m[j]; return e; };
+            return 10 * std::log10(pw(440.0 * 5) / pw(440.0) + 1e-30);
+        };
+        const double t0 = h5(0), t1 = h5(127);
+        CHECK(t0 < -70, "Analog 0: the oscillator's sine is clean (5th harmonic %.1f dB)", t0);
+        CHECK(t1 > -48 && t1 < -32, "Analog 100%%: the triangle-to-sine converter leaves its small residue (5th harmonic %.1f dB)", t1);
+
+        // each channel is calibrated a little differently
+        auto chanCents = [&](int c, float analog)
+        {
+            h.set(gAnalog, analog); only(h, c); auto x = play(h, { 69 }, 1200, 0, 400); release(h, { 69 });
+            return 1200 * std::log2(peakHz(x, 300, 600) / 440.0);
+        };
+        double lo = 1e9, hi = -1e9, lo0 = 1e9, hi0 = -1e9;
+        for (int c = 0; c < kChannels; ++c) { const double a = chanCents(c, 127), b = chanCents(c, 0); lo = std::min(lo, a); hi = std::max(hi, a); lo0 = std::min(lo0, b); hi0 = std::max(hi0, b); }
+        CHECK(hi - lo > 5 && hi - lo < 25, "Analog 100%%: the four oscillators are slightly out of tune with each other (spread %.1f cents)", hi - lo);
+        CHECK(hi0 - lo0 < 0.6, "Analog 0: all four are exactly in tune (spread %.2f cents)", hi0 - lo0);
+
+        // slow drift: pitch wanders by a few cents over seconds
+        auto driftStd = [&](float analog)
+        {
+            h.set(gAnalog, analog); only(h, 1); h.midi({ { 0x90, 69, 100 } }); h.run(SR / 2);
+            std::vector<double> c; for (int k = 0; k < 24; ++k) { auto x = h.run(SR / 2); c.push_back(1200 * std::log2(peakHz(x, 300, 600) / 440.0)); }
+            h.midi({ { 0x80, 69, 0 } }); h.run(SR / 4);
+            double m = 0; for (double v : c) m += v; m /= (double)c.size(); double v2 = 0; for (double v : c) v2 += (v - m) * (v - m);
+            return std::sqrt(v2 / (double)c.size());
+        };
+        const double d1 = driftStd(127), d0 = driftStd(0);
+        CHECK(d1 > 0.6 && d1 < 8.0, "Analog 100%%: the pitch drifts (%.2f cents rms over 12 s)", d1);
+        CHECK(d0 < 0.25, "Analog 0: the pitch is steady (%.2f cents rms)", d0);
+        h.set(gAnalog, 0);
+    }
+
     // ---- level and extremes
-    h.resetAll(); h.set(gPlaymode, pmMono1);
+    h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmMono1);
     { auto x = play(h, { 48 }, 700); const double r = rms(x); double pk = 0; for (float v : x) pk = std::max(pk, (double)std::fabs(v));
       CHECK(r > 0.02 && pk < 1.0, "Init, one note: rms %.3f (%.1f dBFS), peak %.2f", r, dbOf(r), pk); release(h, { 48 }); h.run(SR / 4); }
     {
@@ -352,7 +394,7 @@ int main(int argc, char** argv)
         CHECK(fin && worst < 2.0, "60 random patches: finite, peak %.2f", worst);
     }
     // write a demo
-    h.resetAll(); h.set(gPlaymode, pmPoly1); setAll(h, fCutoff, 60); setAll(h, fRes, 80);
+    h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmPoly1); setAll(h, fCutoff, 60); setAll(h, fRes, 80);
     { auto x = play(h, { 48, 55, 60, 63 }, 2500, 0, 0); release(h, { 48, 55, 60, 63 }); writeWav(outdir + "/foursome_demo.wav", x); }
 
     std::printf(fails ? "sound_test: %d FAILED\n" : "sound_test: OK (0 failures)\n", fails);
