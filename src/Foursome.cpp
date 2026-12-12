@@ -240,7 +240,7 @@ private:
         info.name = "Foursome";
         info.vendor = "Stephane Schmitz";
         info.uniqueId = MPC_FOURCC('S', 'z', 'F', 's');          // == plugin.json "uid"
-        info.version = 100;                                       // 0.1.0.0
+        info.version = 1000;                                      // 1.0.0.0
         info.isInstrument = true;
         info.numInputs = 0;
         info.numOutputs = 2;

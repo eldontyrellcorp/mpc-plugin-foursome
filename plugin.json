@@ -1,7 +1,7 @@
 {
   "name": "Foursome",
   "manufacturer": "Stephane Schmitz",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "format": "vst2",
   "kind": "instrument",
   "uid": "SzFs",

@@ -112,3 +112,7 @@ Pitch bend, mod wheel and aftertouch apply to every channel regardless of its MI
 
 **Not verified on hardware:** how the touch UI feels and fits on the MPC screen (only rendered previews were
 checked, `preview/`; the Q-Link bank order was set from the SDK documentation, not tried on the device), and CPU load on the MPC (not measured; everything runs at 2x oversampling).
+
+## License
+
+GPL-3.0-only (see `LICENSE`). Tested on an MPC Live III (Gen2), MPC OS 3.10.1.12 (`tested.json`).
