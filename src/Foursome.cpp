@@ -178,8 +178,10 @@ public:
         return false;
     }
 
-    void parameterChanged(int index, float) override
+    void parameterChanged(int index, float plain) override
     {
+        // a short tap can set and clear the button between two audio blocks: catch the press here, not by polling
+        if (index == kRandom && plain >= 0.5f) randReq_.store(true);
         // regrouping channels or changing the play mode while keys are down would leave notes behind
         if (index == gPlaymode || index == seqParam(sqPlay) || index == seqParam(sqAtPlay) || (index >= kCh0 && index < kChannelSel && (index - kCh0) % kPerCh == fMidi)) panic_.store(true);
         if (index == seqParam(sqRecord)) recStart_.store(true);
@@ -197,7 +199,7 @@ public:
         tellHost();
         if (recStart_.exchange(false)) recPtr_ = 0;
         {
-            const bool r = E_[kRandom] >= 0.5f;
+            const bool r = randReq_.exchange(false) || E_[kRandom] >= 0.5f;
             if (r)
             {
                 randomise();
@@ -387,6 +389,7 @@ private:
 
     uint32_t rng_ = 2463534242u ^ (uint32_t)std::chrono::steady_clock::now().time_since_epoch().count();
     bool prevRand_ = false;
+    std::atomic<bool> randReq_{ false };
     Engine engine_;
     std::atomic<bool> recStart_{ false };
     std::array<std::atomic<uint32_t>, (kNumParams + 31) / 32> notify_{};
