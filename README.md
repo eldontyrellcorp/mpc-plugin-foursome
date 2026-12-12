@@ -35,10 +35,19 @@ other plugins; change them in `plugin.json` and `PluginInfo` together if you pre
 
 ## UI
 
-PANEL: all four channels at once, one row per channel (TRIG, VCO, VCF, VCA, LFO, EG) and a programming
-section below (master volume / tune, playmode, select / seq, character, clock). CHANNEL: one channel at a time with
-large controls. SETUP: the edit-parameter and MIDI channel matrix. The Q-Link rows are Cutoff / Resonance /
-VCF EG Int / Volume, a column per channel.
+Five tabs, big touch controls (74 px knobs, 62x46 buttons, 30 px list rows), knobs drawn as black fluted
+machined knobs with a white pointer and a printed 0-10 scale:
+
+- **VCO**, **VCF / VCA**, **EG / LFO**: one row per channel (number and TRIG on the left), the same control in the same
+  column for all four channels, so the four channels can be compared and set at a glance.
+- **MASTER**: volume, master tune, 440 Hz tone, bend range, filter drive, bass comp, analog, internal clock, tempo,
+  PLAYMODE and SELECT / SEQ.
+- **SETUP**: MIDI channel and the per-channel edit options (pitch bend, mod wheel, aftertouch, velocity, auto glide, legato, LFO clock sync).
+
+**Q-Links are active on every tab**, four knobs at a time: on the channel tabs each Q-Link bank is one parameter
+column, the four knobs being channels 1-4 (VCO: Tune, Glide, EG Int, LFO Int; VCF / VCA: Cutoff, Resonance,
+EG Int, Volume; EG / LFO: Attack, Decay, Sustain, Release; SETUP: MIDI Ch, Pitch Bend, Mod Wheel, Aftertouch). On MASTER each bank is a
+row of the screen. The active bank is outlined on screen.
 
 ## Build and test
 
@@ -64,4 +73,4 @@ Not implemented: the EXT input (the plugin has no audio input), CV/gate, the 440
 Pitch bend, mod wheel and aftertouch apply to every channel regardless of its MIDI channel.
 
 **Not verified on hardware:** how the touch UI feels and fits on the MPC screen (only rendered previews were
-checked, `preview/`), and CPU load on the MPC (not measured; everything runs at 2x oversampling).
+checked, `preview/`; the Q-Link bank order was set from the SDK documentation, not tried on the device), and CPU load on the MPC (not measured; everything runs at 2x oversampling).

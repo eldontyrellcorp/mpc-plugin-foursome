@@ -29,9 +29,10 @@ error (`kTuneErrCents`) and V/octave scale error (`kScaleErr`), drift = 0.15 Hz 
 plus a 3 Hz wobble, a high-pitch flattening, and a pull of 0.12 % * Analog from the neighbouring oscillator's output.
 
 ## UI
-`tools/make_skin.py` generates `skins/` and `preview/`. The five sections (VCO, VCF, VCA, LFO, EG) are described once
-(`SECTIONS`) and flowed either into one row per channel (PANEL, small controls) or wrapped (CHANNEL, large controls;
-each control exists four times, shown with `IndexedEnabling` on *Channel Select*).
+`tools/make_skin.py` generates `skins/` and `preview/`. The channel tabs (`build_rows`) are described by groups of
+(kind, field, caption); one row per channel, items spread over the width. Q-Link banks are `Column`: the stacked
+copies of one parameter (channels 1-4, top to bottom) are Q-Links `13 + column - 4 * channel`. MASTER uses
+`RowTopDown` (`13 + slot - 4 * row`). Channel 1 has no FM / SYNC controls (it has no previous channel).
 
 ## Tests
 `tests/filter_test` (ladder alone), `sound_test` (host-like), `preset_levels` (every program audible, not clipping;

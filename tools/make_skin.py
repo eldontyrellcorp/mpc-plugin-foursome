@@ -35,26 +35,19 @@ OUT = os.path.join(ROOT, "skins")
 PREVIEW = os.path.join(ROOT, "preview")
 FRAMES = 101
 CHEEK = 12
-MOD_Y = 560                                # page buttons under the screen
-BTN_W, BTN_H = 40, 30                      # push button image
-BTN_L = (54, 40)                           # the larger one (SETUP)
-BPFX = "bt"
+BTN_W, BTN_H = 62, 46                      # push button image
+BPFX = "btl"
 _panel_bg = None
 
 # knob cells: (cell w, cell h, knob px, knob y, value y, value font, caption font)
 KCELL = {
-    "k": (46, 64, 34, 14, 50, 12, 9.0),
-    "m": (64, 84, 46, 14, 66, 14, 10.5),
-    "L": (74, 100, 58, 16, 78, 16, 11.5),
-    "X": (88, 118, 70, 18, 94, 18, 12.5),
+    "Z": (120, 118, 74, 24, 102, 17, 12.5),
 }
 BIPOLAR = {"VCO EG Int", "VCO LFO Int", "FM", "VCF EG Int", "Pan", "Tune"}
 MOMENTARY = {"Trig"}
-SCALES = {
-    "small": {"k": "k", "rot": 28, "rh": 19, "cap": 9.0, "leg": 8.0},
-    "large": {"k": "X", "rot": 74, "rh": 30, "cap": 12.5, "leg": 12.0},
-}
-BUTTONS = ["PANEL", "CHANNEL", "SETUP"]
+BUTTONS = ["VCO", "VCF / VCA", "EG / LFO", "MASTER", "SETUP"]
+BTN_L = (62, 46)                           # the push button (TRIG, switches)
+MOD_Y = 568
 
 
 def panel_texture():
@@ -92,43 +85,70 @@ def silk(img, x, y, s, size=10.5, colour=SILK, anchor="mm", kind="bold", spacing
     text(d, (x, y), s, size, colour, kind=kind, anchor=anchor, spacing=spacing)
 
 
-def ticks(img, cx, cy, r, n=11, big=(0, 5, 10), colour=SILK_DIM, centre=False):
+def ticks(img, cx, cy, r, n=11, big=(0, 5, 10), colour=SILK_DIM, centre=False, ends=None):
     d = ImageDraw.Draw(img)
     for t in range(n):
         a = math.radians(225 - 270 * t / (n - 1))
         r0, r1 = r + 2, r + (6 if t in big else 4)
         line(d, (cx + r0 * math.cos(a), cy - r0 * math.sin(a)), (cx + r1 * math.cos(a), cy - r1 * math.sin(a)),
              (RED if (centre and t == 5) else colour), 1.4)
+    if ends:                                                             # the printed scale numerals at both ends
+        for t, lab in ((0, ends[0]), (n - 1, ends[1])):
+            a = math.radians(225 - 270 * t / (n - 1))
+            text(d, (cx + (r + 11) * math.cos(a), cy - (r + 11) * math.sin(a)), lab, 9.0, SILK, kind="medium", anchor="mm")
 
 
 def knob_strip(path, size):
-    """A black knob with a knurled edge and a white pointer, FRAMES frames (min at 7 o'clock)."""
+    """A black machined knob seen from above: a fluted skirt, a turned cap with a conic sheen and a bold white
+    pointer line. FRAMES frames, minimum at 7 o'clock, maximum at 5 o'clock."""
     S = size
     strip = Image.new("RGBA", (S, S * FRAMES), (0, 0, 0, 0))
     base = canvas(S, S)
     c = S / 2
     r = S / 2 - 1.5
     sh = canvas(S, S)
-    ImageDraw.Draw(sh).ellipse(((c - r * 0.95) * SS, (c - r * 0.85) * SS, (c + r * 0.97) * SS, (c + r * 1.05) * SS), fill=(0, 0, 0, 200))
-    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(max(2, S / 24) * SS)))
+    ImageDraw.Draw(sh).ellipse(((c - r * 0.96) * SS, (c - r * 0.80) * SS, (c + r * 0.98) * SS, (c + r * 1.10) * SS), fill=(0, 0, 0, 215))
+    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(max(2, S / 20) * SS)))
     d = ImageDraw.Draw(base)
-    disc(d, c, c, r, fill=(14, 14, 16), outline=(70, 70, 76), width=1.0)
-    n = max(24, int(S * 0.55))
+    disc(d, c, c, r, fill=(9, 9, 10), outline=(84, 84, 90), width=1.2)
+    # fluted skirt: alternating light / dark flutes, brighter towards the upper left (a light from there)
+    n = max(30, int(S * 0.62))
     for k in range(n):
-        a = 2 * math.pi * k / n
-        line(d, (c + (r - 4) * math.cos(a), c + (r - 4) * math.sin(a)), (c + r * math.cos(a), c + r * math.sin(a)), (46, 46, 52), 1.0)
-    cap_r = r * 0.74
-    cap = vgrad(int(cap_r * 2 * SS), int(cap_r * 2 * SS), (64, 64, 70), (22, 22, 25))
-    m = Image.new("L", cap.size, 0)
-    ImageDraw.Draw(m).ellipse((0, 0, cap.width - 1, cap.height - 1), fill=255)
-    base.paste(cap, (int((c - cap_r) * SS), int((c - cap_r) * SS)), m)
+        a0 = 2 * math.pi * k / n
+        lit = 0.5 + 0.5 * math.cos(a0 - math.radians(135))
+        g = int(22 + 34 * lit) if k % 2 == 0 else int(10 + 10 * lit)
+        line(d, (c + (r * 0.80) * math.cos(a0), c + (r * 0.80) * math.sin(a0)), (c + (r - 0.8) * math.cos(a0), c + (r - 0.8) * math.sin(a0)), (g, g, g + 3), max(1.0, S / 38))
+    cap_r = r * 0.80
+    disc(d, c, c, cap_r + 1.2, fill=(4, 4, 5))
+    # the cap: a conic sheen (two opposite highlights, like a turned surface) drawn as thin wedges
+    cap = canvas(S, S)
+    cd = ImageDraw.Draw(cap)
+    wedges = 120
+    for k in range(wedges):
+        a0 = 2 * math.pi * k / wedges
+        a1 = 2 * math.pi * (k + 1.4) / wedges
+        sheen = max(0.0, math.cos(2 * (a0 - math.radians(130)))) ** 2
+        g = int(26 + 52 * sheen)
+        cd.polygon([((c) * SS, (c) * SS), ((c + cap_r * math.cos(a0)) * SS, (c + cap_r * math.sin(a0)) * SS),
+                    ((c + cap_r * math.cos(a1)) * SS, (c + cap_r * math.sin(a1)) * SS)], fill=(g, g, g + 3, 255))
+    mask = Image.new("L", cap.size, 0)
+    ImageDraw.Draw(mask).ellipse(((c - cap_r) * SS, (c - cap_r) * SS, (c + cap_r) * SS, (c + cap_r) * SS), fill=255)
+    base.paste(cap, (0, 0), mask)
+    d = ImageDraw.Draw(base)
+    # a dished centre and the cap's edge bevel
+    disc(d, c, c, cap_r * 0.52, fill=(18, 18, 20), outline=(46, 46, 50), width=1.0)
+    ring = canvas(S, S)
+    ImageDraw.Draw(ring).ellipse(((c - cap_r) * SS, (c - cap_r) * SS, (c + cap_r) * SS, (c + cap_r) * SS), outline=(120, 120, 126, 150), width=int(1.2 * SS))
+    base.alpha_composite(ring)
     for f in range(FRAMES):
         v = f / (FRAMES - 1)
         img = base.copy()
         d = ImageDraw.Draw(img)
         a = math.radians(225 - 270 * v)
-        line(d, (c + cap_r * 0.18 * math.cos(a), c - cap_r * 0.18 * math.sin(a)),
-             (c + cap_r * 0.92 * math.cos(a), c - cap_r * 0.92 * math.sin(a)), (246, 246, 242), max(2.0, S / 22))
+        ca, sa = math.cos(a), -math.sin(a)
+        w = max(2.4, S / 17)
+        line(d, (c + r * 0.10 * ca, c + r * 0.10 * sa + 0.8), (c + r * 0.97 * ca, c + r * 0.97 * sa + 0.8), (0, 0, 0), w + 1.6)   # a shadow under the line
+        line(d, (c + r * 0.10 * ca, c + r * 0.10 * sa), (c + r * 0.97 * ca, c + r * 0.97 * sa), (250, 250, 246), w)
         strip.paste(down(img), (0, f * S))
     strip.save(path, optimize=True)
 
@@ -232,6 +252,7 @@ class Tab:
         self.entries, self.previews = [], []
         self.qlinks = {q: -1 for q in range(1, 17)}
         self.qbounds = []
+        self.bank = "Column"
 
     def ql(self, group, names):
         for c, n in enumerate(names):
@@ -277,7 +298,7 @@ def knob(tab, name, x, y, size="k", caption=None, vis=()):
     bi = short in BIPOLAR
     cx, cy = x + w / 2, y + ky + ks / 2
     silk(tab.bg, cx, y + 6, caption or short.upper(), cf)
-    ticks(tab.bg, cx, cy, ks / 2 + 1, centre=bi)
+    ticks(tab.bg, cx, cy, ks / 2 + 1, centre=bi, ends=("-", "+") if bi else ("0", "10"))
     entry_for(tab, name, comp_knob(size, bi), (x, y, w, h), vis)
     tab.previews.append(("knob", name, size, (x, y, w, h), vis))
     return w
@@ -379,8 +400,8 @@ def comp_toggle(momentary):
 
 def use_big(on):
     global BTN_W, BTN_H, BPFX
-    BTN_W, BTN_H = BTN_L if on else (40, 30)
-    BPFX = "btl" if on else "bt"
+    BTN_W, BTN_H = BTN_L
+    BPFX = "btl"
 
 
 def toggle(tab, name, x, y, caption, vis=(), cap_size=9.0):
@@ -405,162 +426,168 @@ LFOW_L = [("g", "sh"), ("g", "sine"), ("g", "saw_down"), ("g", "square")]
 SYNC_L, SYNC_ORDER = ["VCO", "OFF", "LFO"], [1, 0, 2]
 TRACK_L, TRACK_ORDER = ["100%", "50%", "0%"], [2, 1, 0]
 
-# (title, [(kind, field, caption)])
-SECTIONS = [
-    ("VCO", [("rot", "Wave", "WAVE"), ("rot", "Octave", "OCTAVE"), ("k", "Glide", "GLIDE"), ("k", "VCO EG Int", "EG INT"), ("k", "Tune", "TUNE"),
-             ("k", "VCO LFO Int", "LFO INT"), ("k", "FM", "FM"), ("list", "Sync", "SYNC")]),
-    ("VCF", [("k", "Cutoff", "CUTOFF"), ("k", "Resonance", "RESON."), ("k", "VCF EG Int", "EG INT"), ("k", "VCF LFO Int", "LFO INT"), ("list", "Track", "TRACK")]),
-    ("VCA", [("list", "VCA Mode", "MODE"), ("k", "Pan", "PAN"), ("k", "Volume", "VOLUME")]),
-    ("LFO", [("rot", "LFO Wave", "WAVE"), ("k", "LFO Speed", "SPEED")]),
-    ("EG", [("k", "Attack", "ATTACK"), ("k", "Decay", "DECAY"), ("k", "Sustain", "SUSTAIN"), ("k", "Release", "RELEASE")]),
-]
 ONLY_FROM_CH2 = {"FM", "Sync"}
+ROW_RH = 30                                  # touch rows of the LED lists
+LBL_W = 74                                   # the channel number / TRIG column
+PITCH, ROW_H, Y0 = 125, 122, 46
+
+# the tab layouts: (tab name, header, [(box title, [(kind, field, caption)])], the four Q-Link columns)
+VCO_G = [("VCO", [("rot", "Wave", "WAVE"), ("rot", "Octave", "OCTAVE"), ("k", "Glide", "GLIDE"), ("k", "VCO EG Int", "EG INT"), ("k", "Tune", "TUNE"),
+                  ("k", "VCO LFO Int", "LFO INT"), ("k", "FM", "FM"), ("list", "Sync", "SYNC")])]
+VCF_G = [("VCF", [("k", "Cutoff", "CUTOFF"), ("k", "Resonance", "RESON."), ("k", "VCF EG Int", "EG INT"), ("k", "VCF LFO Int", "LFO INT"), ("list", "Track", "TRACK")]),
+         ("VCA", [("list", "VCA Mode", "MODE"), ("k", "Pan", "PAN"), ("k", "Volume", "VOLUME")])]
+EG_G = [("EG", [("k", "Attack", "ATTACK"), ("k", "Decay", "DECAY"), ("k", "Sustain", "SUSTAIN"), ("k", "Release", "RELEASE")]),
+        ("LFO", [("rot", "LFO Wave", "WAVE"), ("k", "LFO Speed", "SPEED")])]
+LISTS = {"Sync": (["VCO", "OFF", "LFO"], [1, 0, 2]), "Track": (["100%", "50%", "0%"], [2, 1, 0]), "VCA Mode": (["EG", "GATE", "ON"], [0, 1, 2])}
+ROTS = {"Wave": (WAVE_L, 64), "Octave": (OCT_L, 64), "LFO Wave": (LFOW_L, 64)}
 
 
-def item_size(kind, field, S):
+def natural_w(kind, field):
     if kind == "k":
-        return KCELL[S["k"]][0], KCELL[S["k"]][1]
+        return KCELL["Z"][0]
     if kind == "rot":
-        return S["rot"] + 38, S["rot"] + 38
-    labels = {"Sync": SYNC_L, "Track": TRACK_L, "VCA Mode": ["EG", "GATE", "ON"]}[field]
-    n = len(labels)
-    return list_w(labels), n * S["rh"]
+        return ROTS[field][1] + 38
+    return list_w(LISTS[field][0], 13) + 8
 
 
-def section_size(items, S):
-    w = sum(item_size(k, f, S)[0] for k, f, _c in items) + 16
-    h = max(item_size(k, f, S)[1] for k, f, _c in items)
-    return w, h
+def channel_label(tab, ch, y):
+    d = ImageDraw.Draw(tab.bg)
+    text(d, (CHEEK + 30, y + 24), str(ch + 1), 36, SILK, anchor="mm")
+    toggle(tab, "Ch%d Trig" % (ch + 1), CHEEK + 2, y + 44, "TRIG", cap_size=10.5)
 
 
-def place_channel(tab, ch, x, y, maxx, S, vis=(), gap=7, title_h=16):
-    """Flow the five sections of channel ch from (x, y); wrap at maxx. Returns the y under the last row."""
-    cx, cy, rowh = x, y, 0
-    for title, items in SECTIONS:
-        sw, sh = section_size(items, S)
-        shh = sh + title_h + 6
-        if cx + sw > maxx and cx > x:
-            cx, cy = x, cy + rowh + gap + 6
-            rowh = 0
-        section(tab.bg, cx, cy, cx + sw, cy + shh, title)
-        ix = cx + 8
-        for kind, field, cap in items:
-            name = "Ch%d %s" % (ch + 1, field)
-            w, h = item_size(kind, field, S)
-            iy = cy + title_h + 4 + (sh - h) // 2 if kind == "list" else cy + title_h + 2
-            ivis = list(vis)
-            if field in ONLY_FROM_CH2:
-                if ch == 0:
-                    ix += w
+def build_rows(tab, groups, qcols):
+    """One row per channel; a Q-Link bank per parameter column (the four channels stacked)."""
+    use_big(True)
+    bg = tab.bg
+    tab.bank = "Column"
+    x_left, x_right = CHEEK + LBL_W, W - CHEEK
+    items = [it for _t, its in groups for it in its]
+    ng = len(groups)
+    avail = x_right - x_left - ng * 20 - (ng - 1) * 8
+    nat = sum(natural_w(k, f) for k, f, _c in items)
+    extra = max(0.0, min(40.0, (avail - nat) / len(items)))
+    spans = {}
+    for ch in range(kChannels):
+        y = Y0 + ch * PITCH
+        channel_label(tab, ch, y)
+        x = x_left
+        for title, its in groups:
+            bw = 20 + sum(natural_w(k, f) + extra for k, f, _c in its)
+            section(bg, x, y, x + bw, y + ROW_H, title)
+            ix = x + 10
+            for kind, field, cap in its:
+                w = natural_w(kind, field)
+                cw = w + extra
+                ox = ix + extra / 2
+                name = "Ch%d %s" % (ch + 1, field)
+                spans[field] = (ix, cw)
+                if field in ONLY_FROM_CH2 and ch == 0:
+                    ix += cw
                     continue
+                if kind == "k":
+                    knob(tab, name, ox, y + 2, "Z", cap)
+                elif kind == "rot":
+                    labels, px = ROTS[field]
+                    rot(tab, name, ox, y + 5, labels, px, leg=11.5)
+                    silk(bg, ox + w / 2, y + ROW_H - 7, cap, 11.5, colour=SILK, kind="bold")
+                else:
+                    labels, order = LISTS[field]
+                    lh = len(labels) * ROW_RH
+                    list_sel(tab, name, ox + 4, y + 20 + (ROW_H - 20 - lh) / 2, labels, rh=ROW_RH, order=order, caption=cap, size=13)
+                ix += cw
+            x += bw + 8
+    for j, field in enumerate(qcols):
+        for ch in range(kChannels):
+            if field in ONLY_FROM_CH2 and ch == 0:
+                continue
+            tab.qlinks[13 + j - 4 * ch] = C.index["Ch%d %s" % (ch + 1, field)]
+    tab.qbounds = ["%d %d %d %d" % (spans[f][0], Y0 - 2, spans[f][1], PITCH * kChannels) for f in qcols]
+
+
+def build_vco(tab):
+    build_rows(tab, VCO_G, ["Tune", "Glide", "VCO EG Int", "VCO LFO Int"])
+
+
+def build_vcf(tab):
+    build_rows(tab, VCF_G, ["Cutoff", "Resonance", "VCF EG Int", "Volume"])
+
+
+def build_eg(tab):
+    build_rows(tab, EG_G, ["Attack", "Decay", "Sustain", "Release"])
+
+
+def build_master(tab):
+    use_big(True)
+    bg = tab.bg
+    tab.bank = "RowTopDown"
+    rows = [
+        ("MASTER", [("k", "Volume", "VOLUME"), ("k", "Master Tune", "MASTER TUNE"), ("t", "440 Hz", "440 Hz TONE"), ("k", "Bend Range", "BEND RANGE")]),
+        ("FILTER CHARACTER", [("k", "Filter Drive", "DRIVE"), ("k", "Res Comp", "BASS COMP"), ("k", "Analog", "ANALOG")]),
+        ("CLOCK", [("t", "Int Clock", "INT CLOCK"), ("k", "Tempo", "TEMPO")]),
+        ("PLAYMODE / SELECT", [("pm", "Playmode", "PLAYMODE"), ("sel", "Select", "SELECT  (1-4 NOTES, 5-16 SEQUENCES)")]),
+    ]
+    bounds = []
+    for r, (title, its) in enumerate(rows):
+        y = Y0 + r * PITCH
+        x0, x1 = CHEEK, W - CHEEK
+        section(bg, x0, y, x1, y + ROW_H, title)
+        sx0 = x0 + 150
+        slot = (x1 - sx0) / 4
+        for i, (kind, name, cap) in enumerate(its):
+            cx = sx0 + slot * (i + 0.5)
             if kind == "k":
-                knob(tab, name, ix, iy, S["k"], cap, vis=ivis)
-            elif kind == "rot":
-                labels = WAVE_L if field == "Wave" else (OCT_L if field == "Octave" else LFOW_L)
-                rot(tab, name, ix, cy + title_h - 8, labels, S["rot"], leg=S["leg"], caption=None, vis=ivis)
-                silk(tab.bg, ix + w / 2, cy + shh - 7 if S["rot"] > 40 else cy + shh - 5, cap, 8.5 if S["rot"] < 40 else 10, colour=SILK_DIM, kind="medium")
+                knob(tab, name, cx - KCELL["Z"][0] / 2, y + 2, "Z", cap)
+            elif kind == "t":
+                toggle(tab, name, cx - BTN_W / 2, y + 22, cap, cap_size=11.5)
+            elif kind == "pm":
+                cell = 72 + 38
+                rot(tab, name, cx - cell / 2, y + 2, ["M1", "M2", "P1", "P2", "D1", "D2"], 72, leg=13.0)
+                silk(bg, cx, y + ROW_H - 9, cap, 11.5)
             else:
-                labels, order = {"Sync": (SYNC_L, SYNC_ORDER), "Track": (TRACK_L, TRACK_ORDER), "VCA Mode": (["EG", "GATE", "ON"], None)}[field]
-                list_sel(tab, name, ix, iy + 6, labels, rh=S["rh"], order=order, vis=ivis, caption=cap, size=9.5 if S["rh"] < 25 else 13)
-            ix += w
-        cx += sw + gap
-        rowh = max(rowh, shh)
-    return cy + rowh
-
-
-# ----------------------------------------------------------------------------------------------------- the tabs
-def build_panel(tab):
-    use_big(False)
-    S = SCALES["small"]
-    bg = tab.bg
-    RH = 91
-    for ch in range(kChannels):
-        y0 = 46 + ch * RH
-        # channel number and TRIG
-        text(ImageDraw.Draw(bg), (30, y0 + 24), str(ch + 1), 30, SILK, anchor="mm")
-        toggle(tab, "Ch%d Trig" % (ch + 1), 11, y0 + 36, "TRIG")
-        place_channel(tab, ch, 62, y0, 1272, S, gap=5, title_h=14)
-        line(ImageDraw.Draw(bg), (CHEEK, y0 + RH - 3), (W - CHEEK, y0 + RH - 3), (44, 44, 48), 0.8) if False else None
-    # ---- programming section
-    y0 = 420
-    pw = 1256
-    section(bg, 12, y0, 12 + 232, y0 + 130, "MASTER")
-    knob(tab, "Volume", 22, y0 + 20, "m", "VOLUME")
-    knob(tab, "Master Tune", 92, y0 + 20, "m", "TUNE")
-    toggle(tab, "440 Hz", 178, y0 + 24, "440 Hz")
-    d = ImageDraw.Draw(bg)
-    disc(d, 198, y0 + 108, 3.6, fill=(70, 150, 255))                      # the power / status LED
-    silk(bg, 212, y0 + 108, "POWER", 8, colour=SILK_DIM, anchor="lm")
-    section(bg, 252, y0, 252 + 190, y0 + 130, "PLAYMODE")
-    rot(tab, "Playmode", 262, y0 + 14, ["M1", "M2", "P1", "P2", "D1", "D2"], 62, leg=10)
-    silk(bg, 444 - 118 + 28, y0 + 118, "MONO  /  POLY  /  DUO", 8, colour=SILK_DIM, kind="medium")
-    section(bg, 450, y0, 450 + 272, y0 + 130, "SELECT / SEQ")
-    rot(tab, "Select", 466, y0 + 14, [str(i) for i in range(1, 17)], 70, leg=9.0)
-    silk(bg, 466 + 180, y0 + 52, "1-4  NOTES", 8.5, colour=SILK_DIM, kind="medium", anchor="lm")
-    silk(bg, 466 + 180, y0 + 68, "5-16  SEQUENCES", 8.5, colour=SILK_DIM, kind="medium", anchor="lm")
-    section(bg, 730, y0, 730 + 222, y0 + 130, "CHARACTER")
-    knob(tab, "Filter Drive", 738, y0 + 20, "m", "DRIVE")
-    knob(tab, "Res Comp", 806, y0 + 20, "m", "BASS COMP")
-    knob(tab, "Analog", 874, y0 + 20, "m", "ANALOG")
-    section(bg, 960, y0, 960 + 200, y0 + 130, "CLOCK / BEND")
-    toggle(tab, "Int Clock", 968, y0 + 24, "INT CLK")
-    knob(tab, "Tempo", 1016, y0 + 20, "m", "TEMPO")
-    knob(tab, "Bend Range", 1084, y0 + 20, "m", "BEND")
-    # Q-Links: a column per channel
-    tab.ql(3, ["Ch%d Cutoff" % (c + 1) for c in range(4)])
-    tab.ql(2, ["Ch%d Resonance" % (c + 1) for c in range(4)])
-    tab.ql(1, ["Ch%d VCF EG Int" % (c + 1) for c in range(4)])
-    tab.ql(0, ["Ch%d Volume" % (c + 1) for c in range(4)])
-    tab.qbounds = ["0 %d 1280 %d" % (46 + RH * i, RH) for i in range(4)]
-
-
-def build_channel(tab):
-    use_big(False)
-    S = SCALES["large"]
-    bg = tab.bg
-    # the channel selector and its TRIG
-    section(bg, 12, 52, 128, 290, "CHANNEL")
-    list_sel(tab, "Channel Select", 26, 84, ["1", "2", "3", "4"], rh=34, caption=None, size=16)
-    for ch in range(kChannels):
-        toggle(tab, "Ch%d Trig" % (ch + 1), 40, 232, "TRIG", vis=[V("Channel Select", ch)])
-    for ch in range(kChannels):
-        place_channel(tab, ch, 136, 52, 1270, S, vis=[V("Channel Select", ch)], gap=8, title_h=18)
-    tab.ql(3, ["Ch%d Cutoff" % (c + 1) for c in range(4)])
-    tab.ql(2, ["Ch%d Resonance" % (c + 1) for c in range(4)])
-    tab.ql(1, ["Ch%d VCF EG Int" % (c + 1) for c in range(4)])
-    tab.ql(0, ["Ch%d Volume" % (c + 1) for c in range(4)])
-    tab.qbounds = ["0 52 1280 400"] * 4
+                cell = 76 + 38
+                rot(tab, name, cx - cell / 2, y + 4, [str(k) for k in range(1, 17)], 76, leg=10.5)
+                silk(bg, cx, y + ROW_H - 7, "SELECT", 11.5)
+                silk(bg, cx + 95, y + 52, "1-4  NOTES", 10, colour=SILK_DIM, kind="medium", anchor="lm")
+                silk(bg, cx + 95, y + 70, "5-16  SEQUENCES", 10, colour=SILK_DIM, kind="medium", anchor="lm")
+        names = [n for _k, n, _c in its]
+        for i, n in enumerate(names):
+            tab.qlinks[13 + i - 4 * r] = C.index[n]
+        bounds.append("%d %d %d %d" % (x0, y - 2, x1 - x0, ROW_H + 4))
+    tab.qbounds = bounds
 
 
 SETUP_COLS = [("MIDI CH", "MIDI Ch"), ("1  PITCH BENDER\n(VCO)", "Pitch Bend"), ("2  MOD WHEEL\n(PWM)", "Mod Wheel PWM"), ("3  AFTER TOUCH\n(VCF)", "Aftertouch VCF"),
-              ("4  VELOCITY\n(VCA EG)", "Velocity"), ("5  AUTO GLIDE", "Auto Glide"), ("6  LEGATO", "Legato"), ("7  LFO WAVE\nMIDI CLOCK SYNC", "LFO Clock Sync")]
+              ("4  VELOCITY\n(VCA EG)", "Velocity"), ("5  AUTO\nGLIDE", "Auto Glide"), ("6  LEGATO", "Legato"), ("7  LFO WAVE\nMIDI CLOCK SYNC", "LFO Clock Sync")]
 
 
 def build_setup(tab):
     use_big(True)
     bg = tab.bg
-    section(bg, 12, 50, 1268, 540, "EDIT PARAMETERS PER CHANNEL")
-    x0, cw = 130, 140
+    tab.bank = "Column"
+    pitch, y0 = 118, 80
+    x_left, x_right = CHEEK + LBL_W, W - CHEEK
+    cw = (x_right - x_left) / len(SETUP_COLS)
     d = ImageDraw.Draw(bg)
     for i, (cap, field) in enumerate(SETUP_COLS):
         for k, ln in enumerate(cap.split("\n")):
-            text(d, (x0 + i * cw + cw / 2, 100 + k * 16), ln, 11, SILK, anchor="mm", spacing=0.4)
+            n = len(cap.split("\n"))
+            text(d, (x_left + i * cw + cw / 2, 62 + (k - (n - 1) / 2) * 14), ln, 11.5, SILK, anchor="mm", spacing=0.4)
     for ch in range(kChannels):
-        y = 150 + ch * 92
-        text(d, (60, y + 34), "CH %d" % (ch + 1), 20, SILK, anchor="mm", spacing=1.0)
+        y = y0 + ch * pitch
+        rr(d, (CHEEK, y, x_right, y + pitch - 6), 7, fill=PANEL_HI + (255,), outline=(196, 196, 198, 230), width=1.3)
+        text(d, (CHEEK + 34, y + 46), "CH", 14, SILK_DIM, anchor="mm", spacing=1.5)
+        text(d, (CHEEK + 34, y + 70), str(ch + 1), 34, SILK, anchor="mm")
         for i, (cap, field) in enumerate(SETUP_COLS):
-            x = x0 + i * cw + cw / 2
+            cx = x_left + i * cw + cw / 2
             if field == "MIDI Ch":
-                knob(tab, "Ch%d MIDI Ch" % (ch + 1), x - 32, y - 2, "m", "MIDI CH")
+                knob(tab, "Ch%d MIDI Ch" % (ch + 1), cx - KCELL["Z"][0] / 2, y - 12, "Z", " ")
             else:
-                toggle(tab, "Ch%d %s" % (ch + 1, field), x - BTN_W / 2, y + 6, "")
-        line(d, (24, y + 76), (1256, y + 76), (50, 50, 54), 0.8)
-    for ch in range(kChannels):
-        pass
-    tab.ql(3, ["Volume", "Master Tune", "Filter Drive", "Analog"])
-    tab.ql(2, ["Tempo", "Bend Range", "Select", "Playmode"])
-    tab.qbounds = ["0 50 1280 490"] * 4
-    use_big(False)
+                toggle(tab, "Ch%d %s" % (ch + 1, field), cx - BTN_W / 2, y + 26, "")
+    for j, (cap, field) in enumerate(SETUP_COLS[:4]):
+        for ch in range(kChannels):
+            tab.qlinks[13 + j - 4 * ch] = C.index["Ch%d %s" % (ch + 1, field)]
+    tab.qbounds = ["%d %d %d %d" % (x_left + j * cw + 4, y0 - 2, cw - 8, pitch * kChannels) for j in range(4)]
 
 
 def page_buttons(img, b_on):
@@ -606,17 +633,15 @@ def main():
 
     for nm, (cw, chh, ks, *_r) in KCELL.items():
         knob_strip(os.path.join(OUT, "knob_%s.png" % nm), ks)
-    for px in sorted({s["rot"] for s in SCALES.values()} | {62, 70}):
+    for px in (64, 72, 76):
         knob_strip(os.path.join(OUT, "rot_%d.png" % px), px)
-    push_button(os.path.join(OUT, "bt_on.png"), True)
-    push_button(os.path.join(OUT, "bt_off.png"), False)
     push_button(os.path.join(OUT, "btl_on.png"), True, *BTN_L)
     push_button(os.path.join(OUT, "btl_off.png"), False, *BTN_L)
 
     tabs, qmaps, all_tabs = [], [], []
-    builders = [("PANEL", build_panel), ("CHANNEL", build_channel), ("SETUP", build_setup)]
+    builders = [("VCO", build_vco), ("VCF/VCA", build_vcf), ("EG/LFO", build_eg), ("MASTER", build_master), ("SETUP", build_setup)]
     for b, (name, fn) in enumerate(builders):
-        tab = Tab(name, b, None if name == "PANEL" else name)
+        tab = Tab(name, b, {"VCF/VCA": "VCF / VCA", "EG/LFO": "EG / LFO"}.get(name, name))
         fn(tab)
         page_buttons(tab.bg, b)
         all_tabs.append(tab)
@@ -636,7 +661,7 @@ def main():
                    ("ignoreMousePresses", False), ("disableCoarseDataWheel", False), ("componentsData", children))
         tabs.append(obj(("version", 1), ("tabName", tab.name), ("fnKeyIndex", tab.button), ("fnKeySubIndex", 0), ("componentDefinition", root),
                         ("qlinkBoundsData", tab.qbounds)))
-        qmaps.append(obj(("Tab", tab.button + 1), ("SubTab", 1), ("Bank Direction", "RowTopDown"),
+        qmaps.append(obj(("Tab", tab.button + 1), ("SubTab", 1), ("Bank Direction", tab.bank),
                          ("Q-Links", O([("Q-Link %d" % q, tab.qlinks[q]) for q in range(1, 17)]))))
 
     C.defs["knob overlay"] = knob_overlay("Unipolar")
@@ -694,7 +719,7 @@ def make_previews(all_tabs):
                     img.alpha_composite(img_of("row_%d_%d_%s" % (w, rh, "on" if step == cur else "off")), (x, y + row * rh))
             elif kind == "toggle":
                 img.alpha_composite(img_of(extra + ("_on" if v >= 0.5 else "_off")), (x, y))
-        img.convert("RGB").save(os.path.join(PREVIEW, "%02d_%s.png" % (ti + 1, tab.name)))
+        img.convert("RGB").save(os.path.join(PREVIEW, "%02d_%s.png" % (ti + 1, tab.name.replace("/", "_"))))
 
 
 if __name__ == "__main__":
