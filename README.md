@@ -31,23 +31,42 @@ other plugins; change them in `plugin.json` and `PluginInfo` together if you pre
   combined by giving them the same MIDI channel (*MIDI Ch*, default Omni).
 - **TRIG** per channel plays a note (SELECT 1-4) or one of 12 built-in sequences (SELECT 5-16); per-channel edit
   options (pitch bend, mod wheel PWM, aftertouch to filter, velocity, auto glide, legato, LFO clock sync) on SETUP.
-- 80 factory programs (the last 50: 1 to 4 voices, FM, sync, LFO chains, self-oscillating filters, three sequence programs that need TRIG).
+- **100 factory programs**, level-balanced: pads, stacks and basses, leads, FM, percussion, 1-4 voice programs, "crazy" cross-modulation patches, 16 programs for the step sequencer and 9 that show the per-voice effects.
+
+## Effects (one per voice)
+
+Each of the four channels has its own effect slot after its pan: 38 effect types (chorus, ensemble, flanger, phaser, delay,
+ping-pong, three more delays, tape echo, 13 reverbs, drive, rotary, dimension, mood filter, pitch shifters, EQ, compressor,
+width, auto pan, gate ...), a MIX and two parameters. They are the effects of Noema (same author, ported from its source).
+In Poly and Mono 2 modes the notes rotate over the channels, so a program that wants one sound sets the same effect on all
+four; a program can also give each voice a different one (FX Per Voice).
+
+## Step sequencer
+
+Ported from Envoy (same author): 64 steps, each a note, a REST or a TIE; length 1-64; step length from 1/32 to 1/1 (including
+triplets and dotted); swing; gate length; gate probability and note probability; AT KEY (it runs while a key is held and the key
+transposes it, C4 = as written) or AT PLAY (it runs on its own); RECORD (the notes you play fill the steps from 1, or the step
+playing; the REST and TIE buttons add those). It runs on the MPC's clock while the MPC plays, else on TEMPO. It plays through
+PLAYMODE: Mono 1 all four channels in unison (chords by tuning the channels), Mono 2 / Poly the channels in turn, Duo the two units.
+Not ported: Envoy's arpeggiator, and a light that follows the playing step.
 
 ## UI
 
-Five tabs, big touch controls (74 px knobs, 62x46 buttons, 30 px list rows), knobs drawn as black fluted
-machined knobs with a white pointer and a printed 0-10 scale:
+Seven function keys (the SEQ key has five sub-tabs: press it again to go on), big touch controls (74 px knobs, 62x46 buttons,
+30 px list rows), knobs drawn as black fluted machined knobs with a white pointer and a printed 0-10 scale:
 
-- **VCO**, **VCF / VCA**, **EG / LFO**: one row per channel (number and TRIG on the left), the same control in the same
-  column for all four channels, so the four channels can be compared and set at a glance.
+- **VCO**, **VCF / VCA**, **EG / LFO**, **FX**: one row per channel (number and TRIG on the left), the same control in the same
+  column for all four channels.
+- **SEQ** 1-16, 17-32, 33-48, 49-64: sixteen step knobs (the note names are the values) and the transport; **SEQ CTRL**: length,
+  step length, swing, gate, probabilities, play, at play, record, rest, tie.
 - **MASTER**: volume, master tune, 440 Hz tone, bend range, filter drive, bass comp, analog, internal clock, tempo,
   PLAYMODE and SELECT / SEQ.
 - **SETUP**: MIDI channel and the per-channel edit options (pitch bend, mod wheel, aftertouch, velocity, auto glide, legato, LFO clock sync).
 
-**Q-Links are active on every tab**, four knobs at a time: on the channel tabs each Q-Link bank is one parameter
-column, the four knobs being channels 1-4 (VCO: Tune, Glide, EG Int, LFO Int; VCF / VCA: Cutoff, Resonance,
-EG Int, Volume; EG / LFO: Attack, Decay, Sustain, Release; SETUP: MIDI Ch, Pitch Bend, Mod Wheel, Aftertouch). On MASTER each bank is a
-row of the screen. The active bank is outlined on screen.
+**Q-Links are active on every tab**, four knobs at a time. On the channel tabs each Q-Link bank is one parameter column, the four
+knobs being channels 1-4 (VCO: Tune, Glide, EG Int, LFO Int; VCF / VCA: Cutoff, Resonance, EG Int, Volume; EG / LFO: Attack,
+Decay, Sustain, Release; FX: Type, Mix, Param 1, Param 2; SETUP: MIDI Ch, Pitch Bend, Mod Wheel, Aftertouch). On SEQ each bank is a
+row of four steps; on MASTER and SEQ CTRL each bank is a row of the screen. The active bank is outlined on screen.
 
 ## Build and test
 

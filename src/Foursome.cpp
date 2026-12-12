@@ -11,8 +11,10 @@
 #include "mpc_plugin.h"
 #include "params.h"
 #include "engine.h"
+#include "fx.h"
 #include "presets_gen.h"
 
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -80,7 +82,32 @@ public:
             flag(id + "lck", n + "LFO Clock Sync", false);
             addParam(mpc::choiceParam((id + "midi").c_str(), (n + "MIDI Ch").c_str(), midi, 0));
         }
-        addParam(mpc::choiceParam("vch", "Channel Select", { "Ch 1", "Ch 2", "Ch 3", "Ch 4" }, 0));      // LAST
+        addParam(mpc::choiceParam("vch", "Channel Select", { "Ch 1", "Ch 2", "Ch 3", "Ch 4" }, 0));      // panel view
+
+        // ---- appended: one effect per channel (the types are Noema's), then the step sequencer ----------------------------
+        for (int c = 1; c <= kChannels; ++c)
+        {
+            const std::string n = "Ch" + std::to_string(c) + " FX ", id = "c" + std::to_string(c) + "fx";
+            addParam(mpc::intParam((id + "t").c_str(), (n + "Type").c_str(), 0, foursomefx::kNumFx - 1, 0));
+            addParam(mpc::intParam((id + "m").c_str(), (n + "Mix").c_str(), 0, 100, 30, "%"));
+            addParam(mpc::intParam((id + "1").c_str(), (n + "P1").c_str(), 0, 100, 50, "%"));
+            addParam(mpc::intParam((id + "2").c_str(), (n + "P2").c_str(), 0, 100, 50, "%"));
+        }
+        flag("sqon", "Seq Play", false);
+        flag("sqap", "Seq At Play", false);
+        addParam(mpc::intParam("sqlen", "Seq Length", 1, kSeqSteps, 16));
+        addParam(mpc::intParam("sqdiv", "Seq Div", 0, kClockDivs - 1, 3));
+        addParam(mpc::intParam("sqsw", "Seq Swing", 25, 75, 50, "%"));
+        addParam(mpc::intParam("sqgate", "Seq Gate", 0, 100, 47, "%"));
+        addParam(mpc::intParam("sqgp", "Seq Gate Prob", 0, 100, 100, "%"));
+        addParam(mpc::intParam("sqnp", "Seq Note Prob", 0, 100, 0, "%"));
+        addParam(mpc::intParam("sqpage", "Seq Page", 1, 4, 1));
+        flag("sqrec", "Seq Record", false);
+        flag("sqrest", "Seq Rest", false);
+        flag("sqtie", "Seq Tie", false);
+        static const int kDefSeq[16] = { 0 + 2 + 48, 0, 12 + 50, 0 + 50, 0, 7 + 50, 0, 0 + 50, 12 + 50, 0, 10 + 50, 0, 7 + 50, 0, 3 + 50, 0 };
+        for (int k = 0; k < kSeqSteps; ++k)
+            addParam(mpc::intParam(("st" + std::to_string(k + 1)).c_str(), ("Step " + std::to_string(k + 1)).c_str(), 0, 129, k < 16 ? kDefSeq[k] : 0));
 
         if (numParams() != kNumParams) mpc::log("Foursome: parameter count %d != %d", numParams(), (int)kNumParams);
         for (int i = 0; i < kNumParams; ++i) E_[i] = param(i).def;
@@ -108,6 +135,30 @@ public:
         char b[32];
         if (index == gTune) { std::snprintf(b, sizeof b, "%+d ct", (int)std::lround(plain)); out = b; return true; }
         if (index == gBassLoss || index == gDrive) return false;
+        if (index >= kFx0 && index < kSeq0)
+        {
+            const int c = (index - kFx0) / kPerFx, f = (index - kFx0) % kPerFx;
+            const int t = std::max(0, std::min((int)foursomefx::kNumFx - 1, (int)std::lround(get(fxParam(c, xType)))));
+            if (f == xType) { out = foursomefx::fxNames()[std::max(0, std::min((int)foursomefx::kNumFx - 1, (int)std::lround(plain)))]; return true; }
+            if (f == xMix) { std::snprintf(b, sizeof b, "%d%%", (int)std::lround(plain)); out = b; return true; }
+            char t2[40]; foursomefx::fxParamText(t, f == xP1 ? 0 : 1, plain / 100.0f, t2, sizeof t2); out = t2; return true;
+        }
+        if (index >= kSeq0 && index < kNumParams)
+        {
+            const int f = index - kSeq0;
+            if (f == sqLen) { std::snprintf(b, sizeof b, "%d steps", (int)std::lround(plain)); out = b; return true; }
+            if (f == sqDiv) { out = divName((int)std::lround(plain)); return true; }
+            if (f == sqSwing || f == sqGate || f == sqGateProb || f == sqNoteProb) { std::snprintf(b, sizeof b, "%d%%", (int)std::lround(plain)); out = b; return true; }
+            if (f == sqPage) { const int p = (int)std::lround(plain); std::snprintf(b, sizeof b, "%d-%d", 16 * (p - 1) + 1, 16 * p); out = b; return true; }
+            if (f >= kSeqFields)
+            {
+                const int v = (int)std::lround(plain);
+                static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+                if (v == kStepRest) out = "Rest"; else if (v == kStepTie) out = "Tie";
+                else { std::snprintf(b, sizeof b, "%s%d", nn[(v - 2) % 12], (v - 2) / 12 - 1); out = b; }
+                return true;
+            }
+        }
         if (index >= kCh0 && index < kChannelSel)
         {
             const int ch = (index - kCh0) / kPerCh, f = (index - kCh0) % kPerCh;
@@ -128,7 +179,8 @@ public:
     void parameterChanged(int index, float) override
     {
         // regrouping channels or changing the play mode while keys are down would leave notes behind
-        if (index == gPlaymode || (index >= kCh0 && index < kChannelSel && (index - kCh0) % kPerCh == fMidi)) panic_.store(true);
+        if (index == gPlaymode || index == seqParam(sqPlay) || index == seqParam(sqAtPlay) || (index >= kCh0 && index < kChannelSel && (index - kCh0) % kPerCh == fMidi)) panic_.store(true);
+        if (index == seqParam(sqRecord)) recStart_.store(true);
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -140,6 +192,10 @@ public:
         if (outR != outL) std::fill(outR, outR + n, 0.0f);
         for (int i = 0; i < kNumParams; ++i) E_[i] = get(i);
         if (panic_.exchange(false)) engine_.allNotesOff();
+        tellHost();
+        if (recStart_.exchange(false)) recPtr_ = 0;
+        if (E_[seqParam(sqRestBtn)] >= 0.5f) { recordStep(kStepRest); setNormalised(seqParam(sqRestBtn), 0.0f); notify(seqParam(sqRestBtn)); }
+        if (E_[seqParam(sqTieBtn)] >= 0.5f) { recordStep(kStepTie); setNormalised(seqParam(sqTieBtn), 0.0f); notify(seqParam(sqTieBtn)); }
 
         Performance perf;
         const bool tempo = ctx.transport.tempoValid;
@@ -147,6 +203,7 @@ public:
         perf.playing = ctx.transport.playing && tempo;
         perf.ppqValid = ctx.transport.ppqValid;
 
+        engine_.setupFx(n, perf.bpm);
         int pos = 0, ev = 0;
         while (pos < n)
         {
@@ -158,7 +215,7 @@ public:
             engine_.render(outL + pos, outR != outL ? outR + pos : nullptr, chunk, perf);
             pos += chunk;
         }
-        if (outR == outL) return;
+        tellHost();
     }
 
 private:
@@ -178,6 +235,7 @@ private:
 
     void handleMidi(const mpc::MidiEvent& e)
     {
+        if (e.isNoteOn() && E_[seqParam(sqRecord)] >= 0.5f) recordStep(kStepTie + 1 + e.note());
         if (e.isNoteOn()) engine_.noteOn(e.channel(), e.note(), e.velocity() / 127.0f);
         else if (e.isNoteOff()) engine_.noteOff(e.channel(), e.note());
         else if (e.isPitchBend()) bend_ = (float)(((int)e.data[2] << 7 | (int)e.data[1]) - 8192) / 8192.0f;
@@ -210,7 +268,29 @@ private:
         }
     }
 
+    // RECORD: the notes played, then the REST and TIE buttons, fill the steps one after the other from step 1 (while the
+    // sequence runs, a note goes to the step playing). The values are told to the host so its knobs show them.
+    void recordStep(int value)
+    {
+        const int cur = engine_.currentStep();
+        const int k = cur >= 0 ? cur : recPtr_++;
+        if (k >= kSeqSteps) return;
+        setNormalised(stepParam(k), param(stepParam(k)).toNormalised((float)value));
+        notify(stepParam(k));
+        if (cur < 0 && recPtr_ > (int)std::lround(E_[seqParam(sqLen)]) ) { setNormalised(seqParam(sqLen), param(seqParam(sqLen)).toNormalised((float)recPtr_)); notify(seqParam(sqLen)); }
+    }
+    void notify(int i) { notify_[(size_t)(i >> 5)].fetch_or(1u << (i & 31), std::memory_order_relaxed); }
+    void tellHost()
+    {
+        for (int w = 0; w < (int)notify_.size(); ++w)
+            for (uint32_t bits = notify_[(size_t)w].exchange(0, std::memory_order_relaxed); bits != 0; bits &= bits - 1)
+                notifyHostParameterChanged(w * 32 + __builtin_ctz(bits));
+    }
+
     Engine engine_;
+    std::atomic<bool> recStart_{ false };
+    std::array<std::atomic<uint32_t>, (kNumParams + 31) / 32> notify_{};
+    int recPtr_ = 0;
     float sr_ = 48000.0f;
     float E_[kNumParams] = {};
     float bend_ = 0.0f, wheel_ = 0.0f, pressure_ = 0.0f;

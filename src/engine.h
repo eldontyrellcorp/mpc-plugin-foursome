@@ -10,6 +10,7 @@
 #pragma once
 
 #include "params.h"
+#include "fx.h"
 #include "dsp.h"
 #include "filters.h"
 
@@ -36,6 +37,15 @@ inline const char* clockName(int i)
     static const char* n[8] = { "1/1", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/32" };
     return n[i < 0 ? 0 : (i > 7 ? 7 : i)];
 }
+
+// the step sequencer's step lengths in quarter notes, and their names
+constexpr double kDivQ[kClockDivs] = { 0.125, 1.0 / 6, 0.1875, 0.25, 1.0 / 3, 0.375, 0.5, 2.0 / 3, 0.75, 1.0, 4.0 / 3, 1.5, 2.0, 8.0 / 3, 3.0, 4.0 };
+inline const char* divName(int i)
+{
+    static const char* n[kClockDivs] = { "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/2T", "1/4D", "1/2", "1/1T", "1/2D", "1/1" };
+    return n[i < 0 ? 0 : (i >= kClockDivs ? kClockDivs - 1 : i)];
+}
+inline int stepNote(int v) { return v - 2; }                          // a step's value to its note (>= 0)
 
 // ---- the TRIG button sequences: Select 1-4 play single notes, 5-16 these 16-step patterns ------------
 // semitones above the base note, kRest = no note
@@ -104,6 +114,7 @@ public:
         sr_ = sr; fs_ = 2.0f * sr; ctrlRate_ = sr * 0.5f;
         smoothA_ = 1.0f - std::exp(-1.0f / (0.004f * ctrlRate_));
         for (auto& c : ch_) c.env.setSampleRate(ctrlRate_);
+        for (auto& f : fx_) f.prepare(sr);
         reset();
     }
 
@@ -117,7 +128,9 @@ public:
             c.lfoPhase = 0.0f; c.lfoVal = 0.0f; c.noise.s = 22222u + 7919u * (uint32_t)i; c.lfoHeld = 0.0f;
             c.trigPrev = 0.0f;
             seqOn_[i] = false;
+            fx_[i].reset();
         }
+        stepSeqStop();
         for (int g = 0; g < kChannels; ++g) { heldCount_[g] = 0; rr_[g] = 0; for (int s = 0; s < kChannels; ++s) slotGate_[g][s] = false; }
         clock_ = 0;
         snap();
@@ -130,14 +143,29 @@ public:
     // MIDI-ish entry points. midiCh 0..15.
     void noteOn(int midiCh, int note, float vel)
     {
+        if (stepSeqActive())
+        {
+            // the step sequencer owns the voices: a key transposes it (C3 = as written) and starts it (AT KEY)
+            seqKeys_.push(note);
+            seqTranspose_ = note - 60;
+            return;
+        }
         forGroups(midiCh, [&](int leader) { groupOn(leader, note, vel); });
     }
     void noteOff(int midiCh, int note)
     {
+        if (stepSeqActive())
+        {
+            seqKeys_.erase(note);
+            if (!seqKeys_.empty()) seqTranspose_ = seqKeys_.back() - 60;
+            return;
+        }
         forGroups(midiCh, [&](int leader) { groupOff(leader, note); });
     }
     void allNotesOff()
     {
+        seqKeys_.clear();
+        stepSeqStop();
         for (int g = 0; g < kChannels; ++g) { heldCount_[g] = 0; for (int s = 0; s < kChannels; ++s) slotGate_[g][s] = false; }
         for (auto& c : ch_) releaseChan(c);
     }
@@ -177,8 +205,15 @@ public:
                 // DC blocker (PWM and the filter can leave a little)
                 const float d = y - ch.dcX + 0.9995f * ch.dcY; ch.dcX = y; ch.dcY = d;
                 const float ang = ch.pan * 1.5707963f;
-                sl += d * std::cos(ang);                      // equal-power: centre 0.707 each, an edge 1 / 0
-                sr += d * std::sin(ang);
+                float cl = d * std::cos(ang), cr = d * std::sin(ang);       // equal-power: centre 0.707 each, an edge 1 / 0
+                if (fx_[c].type != foursomefx::FxOff)
+                {
+                    cl *= kFxIn; cr *= kFxIn;
+                    fx_[c].process(cl, cr);
+                    cl *= 1.0f / kFxIn; cr *= 1.0f / kFxIn;
+                }
+                sl += cl;
+                sr += cr;
             }
             const float m = masterGain_;
             float outL = sl * m, outR = sr * m;
@@ -187,6 +222,19 @@ public:
             if (r) r[i] += fastTanh(outR);
         }
     }
+
+    // the effects: called once per block, before render()
+    void setupFx(int blockFrames, double bpm)
+    {
+        for (int c = 0; c < kChannels; ++c)
+        {
+            const int t = std::max(0, std::min((int)foursomefx::kNumFx - 1, (int)std::lround(E_[fxParam(c, xType)])));
+            fx_[c].setup(t, E_[fxParam(c, xMix)] / 100.0f, E_[fxParam(c, xP1)] / 100.0f, E_[fxParam(c, xP2)] / 100.0f, bpm, blockFrames);
+        }
+    }
+    // the step now playing (0..63), or -1; the plugin reads it for the lights and for recording
+    int currentStep() const { return seqRunning_ ? seqCur_ : -1; }
+    bool stepSeqActive() const { return E_[seqParam(sqPlay)] >= 0.5f; }
 
     // sequencer clock: called per host sample from render() through control(); tempo from the host or the internal clock
     float beatsPerSecond() const { return (float)((useHostClock() ? perf_.bpm : (double)E_[gTempo]) / 60.0); }
@@ -341,6 +389,68 @@ private:
         }
     }
 
+    // ---- the step sequencer (as Envoy's: notes, rests and ties, a clock division, swing, gate length, probabilities) -------
+    // It plays through the same group logic as the keys, so PLAYMODE decides who sounds each step: MONO 1 all four in
+    // unison, MONO 2 / POLY the channels in turn, DUO the two units.
+    template <class F> void forAllGroups(F f) { for (int c = 0; c < kChannels; ++c) if (leaderOf(c) == c) f(c); }
+    void seqNoteOn(int note) { seqNote_v_ = note; seqSounding_ = true; forAllGroups([&](int g) { groupOn(g, note, 0.9f); }); }
+    void seqNoteOff() { if (seqSounding_) { seqSounding_ = false; const int n = seqNote_v_; forAllGroups([&](int g) { groupOff(g, n); }); } }
+    void stepSeqStop() { seqNoteOff(); seqRunning_ = false; seqCount_ = 0; seqStepAbs_ = -1; seqGateOff_ = -1.0; seqCur_ = 0; }
+    int stepValue(int k) const { return (int)std::lround(E_[stepParam(k)]); }
+    float rnd01() { rng_ = rng_ * 1664525u + 1013904223u; return (float)(rng_ >> 8) * (1.0f / 16777216.0f); }
+
+    void stepSeq(double hostPpq)
+    {
+        if (!stepSeqActive()) { if (seqRunning_ || seqSounding_) stepSeqStop(); seqKeys_.clear(); return; }
+        const bool atPlay = E_[seqParam(sqAtPlay)] >= 0.5f;
+        if (!seqRunning_)
+        {
+            if (!atPlay && seqKeys_.empty()) return;
+            seqRunning_ = true; seqCount_ = 0; seqStepAbs_ = -1; seqFreeQ_ = 0.0; seqGateOff_ = -1.0;
+        }
+        else if (!atPlay && seqKeys_.empty()) { stepSeqStop(); return; }
+        const double dq = (double)beatsPerSecond() / (double)ctrlRate_;           // quarter notes per control tick
+        const double q = useHostClock() && perf_.ppqValid ? hostPpq : seqFreeQ_;
+        seqFreeQ_ += dq;
+        const double L = kDivQ[std::max(0, std::min(kClockDivs - 1, (int)std::lround(E_[seqParam(sqDiv)])))];
+        const double sw = std::max(0.25, std::min(0.75, (double)E_[seqParam(sqSwing)] / 100.0));
+        const double pair = std::floor(q / (2.0 * L)), in = q - pair * 2.0 * L;
+        const int second = in >= 2.0 * sw * L ? 1 : 0;
+        const long long abs = (long long)pair * 2 + second;
+        const double start = pair * 2.0 * L + (second ? 2.0 * sw * L : 0.0);
+        const double len = second ? 2.0 * (1.0 - sw) * L : 2.0 * sw * L;
+        if (abs != seqStepAbs_)
+        {
+            seqStepAbs_ = abs;
+            seqGateOff_ = -1.0;
+            const int n = std::max(1, std::min(kSeqSteps, (int)std::lround(E_[seqParam(sqLen)])));
+            const int pos = (int)(seqCount_ % n);
+            ++seqCount_;
+            seqCur_ = pos;
+            const double g = 0.0625 + 0.9375 * (double)E_[seqParam(sqGate)] / 100.0;
+            const double off = g >= 0.999 ? -1.0 : start + g * len;
+            int v = stepValue(pos);
+            const int next = stepValue((pos + 1) % n);
+            if (v >= 2 && E_[seqParam(sqGateProb)] < 99.5f && rnd01() * 100.0f > E_[seqParam(sqGateProb)]) v = kStepRest;
+            if (v == kStepTie) { if (next != kStepTie) seqGateOff_ = off; }
+            else if (v < kStepTie) seqNoteOff();
+            else
+            {
+                int note = stepNote(v);
+                if (E_[seqParam(sqNoteProb)] > 0.1f && rnd01() * 100.0f < E_[seqParam(sqNoteProb)])
+                {
+                    int pool[kSeqSteps], np = 0;
+                    for (int k = 0; k < n; ++k) { const int w = stepValue(k); if (w >= 2) pool[np++] = stepNote(w); }
+                    note = np > 1 ? pool[(int)(rnd01() * (float)np) % np] : note + (int)std::lround((rnd01() - 0.5f) * 24.0f);
+                }
+                seqNoteOff();
+                seqNoteOn(std::max(0, std::min(127, note + seqTranspose_)));
+                seqGateOff_ = next == kStepTie ? -1.0 : off;
+            }
+        }
+        if (seqGateOff_ >= 0.0 && q >= seqGateOff_) { seqGateOff_ = -1.0; seqNoteOff(); }
+    }
+
     // ---- control tick (every 2 host samples) -----------------------------------------------------------
     static float lerpSnap(float cur, float target, float a, bool snap) { return snap ? target : cur + (target - cur) * a; }
 
@@ -362,6 +472,7 @@ private:
         const float dGa = std::sqrt(3.0f * (1.0f + dA) / (1.0f - dA)), dGb = std::sqrt(3.0f * (1.0f + dB) / (1.0f - dB));
         if (sequencerNeeded()) sequencers();
         const double ppq = perf_.ppq + (double)sampleInChunk * perf_.bpm / (60.0 * (double)sr_);
+        stepSeq(ppq);
 
         // trig buttons: edges of the momentary parameters
         for (int i = 0; i < kChannels; ++i)
@@ -532,6 +643,23 @@ private:
     bool seqOn_[kChannels] = {}, seqNoteOn_[kChannels] = {};
     int seqStep_[kChannels] = {}, seqNote_[kChannels] = {}, seqSel_ = 5;
     float seqTime_[kChannels] = {};
+    // the step sequencer
+    struct KeyList   // the keys held while the step sequencer runs (fixed size: nothing allocates in the audio thread)
+    {
+        int n = 0, k[16] = {};
+        bool empty() const { return n == 0; }
+        void clear() { n = 0; }
+        int back() const { return k[n - 1]; }
+        void erase(int note) { int j = 0; for (int i = 0; i < n; ++i) if (k[i] != note) k[j++] = k[i]; n = j; }
+        void push(int note) { erase(note); if (n == 16) { for (int i = 1; i < 16; ++i) k[i - 1] = k[i]; n = 15; } k[n++] = note; }
+    } seqKeys_;
+    bool seqRunning_ = false, seqSounding_ = false;
+    int seqNote_v_ = 60, seqTranspose_ = 0, seqCur_ = 0;
+    long long seqCount_ = 0, seqStepAbs_ = -1;
+    double seqFreeQ_ = 0.0, seqGateOff_ = -1.0;
+    uint32_t rng_ = 12345u;
+    static constexpr float kFxIn = 0.5f;
+    foursomefx::FxSlot fx_[kChannels];
 };
 
 } // namespace foursome

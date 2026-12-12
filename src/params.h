@@ -32,7 +32,20 @@ constexpr int kChannels = 4;
 constexpr int kCh0 = kNumGlobal;
 constexpr int chParam(int ch, int field) { return kCh0 + ch * kPerCh + field; }
 constexpr int kChannelSel = kCh0 + kChannels * kPerCh;         // panel view: which channel the CHANNEL page shows
-constexpr int kNumParams = kChannelSel + 1;
+
+// ---- appended later (the order stays permanent): one effect per channel, then the step sequencer
+enum FxField { xType = 0, xMix, xP1, xP2, kPerFx };                 // 0..38, then 0..100 %
+constexpr int kFx0 = kChannelSel + 1;
+constexpr int fxParam(int ch, int field) { return kFx0 + ch * kPerFx + field; }
+constexpr int kSeq0 = kFx0 + kChannels * kPerFx;
+enum SeqField { sqPlay = 0, sqAtPlay, sqLen, sqDiv, sqSwing, sqGate, sqGateProb, sqNoteProb, sqPage, sqRecord, sqRestBtn, sqTieBtn, kSeqFields };
+constexpr int seqParam(int field) { return kSeq0 + field; }
+constexpr int kSeqSteps = 64;
+constexpr int kStep0 = kSeq0 + kSeqFields;                          // step k: 0 rest, 1 tie, 2 + note (0..127)
+constexpr int stepParam(int k) { return kStep0 + k; }
+constexpr int kNumParams = kStep0 + kSeqSteps;
+constexpr int kStepRest = 0, kStepTie = 1;
+constexpr int kClockDivs = 16;
 
 enum Playmode { pmMono1 = 0, pmMono2, pmPoly1, pmPoly2, pmDuo1, pmDuo2 };
 enum WaveSel { wvSine = 0, wvTri, wvSquare, wvSaw, wvNoise };

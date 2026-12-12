@@ -3,6 +3,8 @@
 // Exit code 1 if any check fails.
 #include "mpc_vst2_abi.h"
 #include "params.h"
+#include "fx.h"
+#include "engine.h"
 
 #include <dlfcn.h>
 #include <algorithm>
@@ -98,6 +100,21 @@ struct Host
         else if (i == gTempo) n = (v - 40.0f) / 200.0f;
         else if (i == gBendRange) n = (v - 1.0f) / 11.0f;
         else if (i == kChannelSel) n = v / 3.0f;
+        else if (i >= kFx0 && i < kSeq0) n = ((i - kFx0) % kPerFx == xType) ? v / (float)(foursomefx::kNumFx - 1) : v / 100.0f;
+        else if (i >= kSeq0)
+        {
+            const int f = i - kSeq0;
+            if (f >= kSeqFields) n = v / 129.0f;
+            else switch (f)
+            {
+                case sqLen: n = (v - 1.0f) / 63.0f; break;
+                case sqDiv: n = v / (float)(kClockDivs - 1); break;
+                case sqSwing: n = (v - 25.0f) / 50.0f; break;
+                case sqGate: case sqGateProb: case sqNoteProb: n = v / 100.0f; break;
+                case sqPage: n = (v - 1.0f) / 3.0f; break;
+                default: n = v; break;
+            }
+        }
         else
         {
             const int f = (i - kCh0) % kPerCh;
@@ -373,6 +390,82 @@ int main(int argc, char** argv)
         CHECK(d1 > 0.6 && d1 < 8.0, "Analog 100%%: the pitch drifts (%.2f cents rms over 12 s)", d1);
         CHECK(d0 < 0.25, "Analog 0: the pitch is steady (%.2f cents rms)", d0);
         h.set(gAnalog, 0);
+    }
+
+    // ---- per-channel effects
+    {
+        h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmMono1); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127); setAll(h, fRel, 0); only(h, 0);
+        auto tail = [&](int type, float mix) {
+            h.set(fxParam(0, xType), (float)type); h.set(fxParam(0, xMix), mix); h.set(fxParam(0, xP1), 60); h.set(fxParam(0, xP2), 50);
+            play(h, { 60 }, 120, 0, 0); h.midi({ { 0x80, 60, 0 } }); h.run(SR / 20);
+            auto t = h.run(SR); return rms(t, 0);
+        };
+        const double dry = tail(foursomefx::FxOff, 0);
+        const double del = tail(foursomefx::FxDelay, 70), hall = tail(foursomefx::FxHall, 70), mix0 = tail(foursomefx::FxHall, 0);
+        CHECK(dry < 1e-3, "no effect: nothing after the note (%.6f)", dry);
+        CHECK(del > 5e-4, "Delay: an echo after the note (rms %.5f)", del);
+        CHECK(hall > 5e-4, "Hall: a reverb tail after the note (rms %.5f)", hall);
+        CHECK(mix0 < 1e-4, "Hall at mix 0 adds nothing (%.6f)", mix0);
+        // the effect belongs to its channel: effect on channel 2, note on channel 1
+        h.set(fxParam(0, xType), 0); h.set(fxParam(1, xType), (float)foursomefx::FxHall); h.set(fxParam(1, xMix), 80);
+        play(h, { 60 }, 120, 0, 0); h.midi({ { 0x80, 60, 0 } }); h.run(SR / 20); auto t = h.run(SR);
+        CHECK(rms(t) < 1e-3, "an effect on channel 2 leaves channel 1 alone (%.6f)", rms(t));
+        h.set(fxParam(1, xType), 0);
+        // every type: finite, bounded, and stops after a while
+        int bad = 0; double worst = 0;
+        for (int ty = 0; ty < foursomefx::kNumFx; ++ty)
+        {
+            h.set(fxParam(0, xType), (float)ty); h.set(fxParam(0, xMix), 70); h.set(fxParam(0, xP1), 70); h.set(fxParam(0, xP2), 80);
+            auto x = play(h, { 48, 55 }, 400, 0, 0); h.midi({ { 0x80, 48, 0 }, { 0x80, 55, 0 } });
+            auto y = h.run(SR); x.insert(x.end(), y.begin(), y.end());
+            double pk = 0; for (float v : x) { if (!std::isfinite(v)) ++bad; pk = std::max(pk, (double)std::fabs(v)); }
+            worst = std::max(worst, pk);
+        }
+        CHECK(bad == 0 && worst < 3.0, "all %d effect types: finite, peak %.2f", (int)foursomefx::kNumFx, worst);
+        h.set(fxParam(0, xType), 0);
+    }
+
+    // ---- the step sequencer
+    {
+        h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmMono1); setAll(h, fWave, wvSine); setAll(h, fCutoff, 127); setAll(h, fSus, 127); setAll(h, fRel, 0); only(h, 0);
+        h.set(gIntClock, 1); h.set(gTempo, 120);
+        const int C3 = 48 + 2, E3 = 52 + 2, G3 = 55 + 2;
+        for (int k = 0; k < kSeqSteps; ++k) h.set(stepParam(k), 0);
+        h.set(stepParam(0), (float)C3); h.set(stepParam(1), (float)E3); h.set(stepParam(2), 0); h.set(stepParam(3), (float)G3);
+        h.set(seqParam(sqLen), 4); h.set(seqParam(sqDiv), 6);          // 1/8: 0.25 s a step at 120 BPM
+        h.set(seqParam(sqGate), 60); h.set(seqParam(sqSwing), 50); h.set(seqParam(sqAtPlay), 1); h.set(seqParam(sqPlay), 1);
+        h.run(SR / 100);
+        auto x = h.run(SR * 2);                                          // two bars of four steps
+        auto win = [&](double t0) { std::vector<float> w(x.begin() + (long)(t0 * SR), x.begin() + (long)((t0 + 0.12) * SR)); return w; };
+        const double f0 = peakHz(win(0.04), 80, 400), f1 = peakHz(win(0.29), 80, 400), f3 = peakHz(win(0.79), 80, 400);
+        const double r2 = rms(win(0.54)), r0 = rms(win(0.04));
+        CHECK(std::fabs(1200 * std::log2(f0 / 130.81)) < 15, "step 1 plays C3 (%.1f Hz)", f0);
+        CHECK(std::fabs(1200 * std::log2(f1 / 164.81)) < 15, "step 2 plays E3 (%.1f Hz)", f1);
+        CHECK(r2 < 0.05 * r0, "step 3 is a rest (%.4f vs %.4f)", r2, r0);
+        CHECK(std::fabs(1200 * std::log2(f3 / 196.0)) < 15, "step 4 plays G3 (%.1f Hz)", f3);
+        const double g0 = peakHz(win(1.04), 80, 400);
+        CHECK(std::fabs(1200 * std::log2(g0 / 130.81)) < 15, "the pattern loops (%.1f Hz)", g0);
+        // the gate: the note is off before the next step starts (60 % of 0.25 s = 0.15 s)
+        std::vector<float> late(x.begin() + (long)(0.20 * SR), x.begin() + (long)(0.24 * SR));
+        CHECK(rms(late) < 0.1 * r0, "gate length 60%%: silent at the end of the step (%.4f)", rms(late));
+        // a tie keeps the note
+        h.set(stepParam(1), (float)kStepTie); h.run(SR); h.set(seqParam(sqPlay), 0); h.set(seqParam(sqPlay), 1); h.run(SR / 100);
+        auto y = h.run(SR);
+        std::vector<float> tie(y.begin() + (long)(0.30 * SR), y.begin() + (long)(0.40 * SR));
+        CHECK(rms(tie) > 0.5 * r0 && std::fabs(1200 * std::log2(peakHz(tie, 80, 400) / 130.81)) < 15, "a tie holds the note into the next step (rms %.4f)", rms(tie));
+        // AT KEY: it waits for a key, and the key transposes it (D3 = a tone up from C3)
+        h.set(stepParam(1), (float)E3);
+        h.set(seqParam(sqAtPlay), 0); h.run(SR / 2);
+        auto idle = h.run(SR / 2);
+        CHECK(rms(idle) < 1e-4, "AT KEY: silent until a key is pressed (%.6f)", rms(idle));
+        h.midi({ { 0x90, 62, 100 } }); h.run(SR / 100);
+        auto z = h.run(SR / 4);
+        std::vector<float> zz(z.begin() + (long)(0.04 * SR), z.begin() + (long)(0.16 * SR));
+        CHECK(std::fabs(1200 * std::log2(peakHz(zz, 80, 600) / (130.81 * std::pow(2.0, 2.0 / 12.0)))) < 15, "AT KEY: the key D transposes the sequence by +2 (%.1f Hz)", peakHz(zz, 80, 600));
+        h.midi({ { 0x80, 62, 0 } }); h.run(SR / 2);
+        auto after = h.run(SR / 2);
+        CHECK(rms(after) < 1e-3, "AT KEY: stops when the key is released (%.6f)", rms(after));
+        h.set(seqParam(sqPlay), 0); h.set(gIntClock, 0);
     }
 
     // ---- level and extremes

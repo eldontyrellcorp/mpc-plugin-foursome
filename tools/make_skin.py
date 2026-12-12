@@ -42,10 +42,13 @@ _panel_bg = None
 # knob cells: (cell w, cell h, knob px, knob y, value y, value font, caption font)
 KCELL = {
     "Z": (120, 118, 74, 24, 102, 17, 12.5),
+    "W": (200, 118, 74, 24, 102, 17, 12.5),          # the same knob in a wide cell (long values: the effects' names)
+    "S": (150, 118, 74, 24, 102, 17, 12.5),          # the sequencer's steps
 }
+STRIP = {"Z": "Z", "W": "Z", "S": "Z"}                # the film strip each cell uses
 BIPOLAR = {"VCO EG Int", "VCO LFO Int", "FM", "VCF EG Int", "Pan", "Tune"}
 MOMENTARY = {"Trig"}
-BUTTONS = ["VCO", "VCF / VCA", "EG / LFO", "MASTER", "SETUP"]
+BUTTONS = ["VCO", "VCF / VCA", "EG / LFO", "FX", "SEQ", "MASTER", "SETUP"]
 BTN_L = (62, 46)                           # the push button (TRIG, switches)
 MOD_Y = 568
 
@@ -246,8 +249,8 @@ C.rowimgs = set()
 
 
 class Tab:
-    def __init__(self, name, button, header):
-        self.name, self.button = name, button
+    def __init__(self, name, button, header, sub=0):
+        self.name, self.button, self.sub = name, button, sub
         self.bg = new_background(header)
         self.entries, self.previews = [], []
         self.qlinks = {q: -1 for q in range(1, 17)}
@@ -285,7 +288,7 @@ def comp_knob(size, bipolar):
     w, h, ks, ky, vy, vf, _cf = KCELL[size]
     C.defs[key] = component([
         focus_ring(w, h, 2.0),
-        entry("knob", "Knob", obj(("version", 3), ("knobType", "FilmStrip"), ("filmStrip", "knob_%s.png" % size), ("numFrames", FRAMES),
+        entry("knob", "Knob", obj(("version", 3), ("knobType", "FilmStrip"), ("filmStrip", "knob_%s.png" % STRIP[size]), ("numFrames", FRAMES),
                                   ("invert", False), ("dragOrientation", "Vertical"), ("handleName", "Data")), ((w - ks) // 2, ky, ks, ks)),
         label("Value", (0, vy, w, h - vy), vf, VALUE, "horizontallyCentred verticallyCentred"),
     ], "knob overlay bipolar" if bipolar else "knob overlay")
@@ -298,7 +301,8 @@ def knob(tab, name, x, y, size="k", caption=None, vis=()):
     bi = short in BIPOLAR
     cx, cy = x + w / 2, y + ky + ks / 2
     silk(tab.bg, cx, y + 6, caption or short.upper(), cf)
-    ticks(tab.bg, cx, cy, ks / 2 + 1, centre=bi, ends=("-", "+") if bi else ("0", "10"))
+    plain = short.startswith(("FX", "Step", "Seq"))
+    ticks(tab.bg, cx, cy, ks / 2 + 1, centre=bi, ends=None if plain else (("-", "+") if bi else ("0", "10")))
     entry_for(tab, name, comp_knob(size, bi), (x, y, w, h), vis)
     tab.previews.append(("knob", name, size, (x, y, w, h), vis))
     return w
@@ -443,8 +447,8 @@ ROTS = {"Wave": (WAVE_L, 64), "Octave": (OCT_L, 64), "LFO Wave": (LFOW_L, 64)}
 
 
 def natural_w(kind, field):
-    if kind == "k":
-        return KCELL["Z"][0]
+    if kind in ("k", "kw"):
+        return KCELL["Z" if kind == "k" else "W"][0]
     if kind == "rot":
         return ROTS[field][1] + 38
     return list_w(LISTS[field][0], 13) + 8
@@ -485,8 +489,8 @@ def build_rows(tab, groups, qcols):
                 if field in ONLY_FROM_CH2 and ch == 0:
                     ix += cw
                     continue
-                if kind == "k":
-                    knob(tab, name, ox, y + 2, "Z", cap)
+                if kind in ("k", "kw"):
+                    knob(tab, name, ox, y + 2, "Z" if kind == "k" else "W", cap)
                 elif kind == "rot":
                     labels, px = ROTS[field]
                     rot(tab, name, ox, y + 5, labels, px, leg=11.5)
@@ -515,6 +519,84 @@ def build_vcf(tab):
 
 def build_eg(tab):
     build_rows(tab, EG_G, ["Attack", "Decay", "Sustain", "Release"])
+
+
+
+FX_G = [("EFFECT", [("kw", "FX Type", "TYPE"), ("kw", "FX Mix", "MIX"), ("kw", "FX P1", "PARAMETER 1"), ("kw", "FX P2", "PARAMETER 2")])]
+
+
+def build_fx(tab):
+    build_rows(tab, FX_G, ["FX Type", "FX Mix", "FX P1", "FX P2"])
+
+
+def free_rows(tab, rows, first_note=None):
+    """MASTER-style tab: each row a box of up to four controls, one Q-Link bank per row."""
+    use_big(True)
+    bg = tab.bg
+    tab.bank = "RowTopDown"
+    bounds = []
+    for r, (title, its) in enumerate(rows):
+        y = Y0 + r * PITCH
+        x0, x1 = CHEEK, W - CHEEK
+        section(bg, x0, y, x1, y + ROW_H, title)
+        sx0 = x0 + 150
+        slot = (x1 - sx0) / 4
+        for i, (kind, name, cap) in enumerate(its):
+            cx = sx0 + slot * (i + 0.5)
+            if kind == "k":
+                knob(tab, name, cx - KCELL["Z"][0] / 2, y + 2, "Z", cap)
+            elif kind == "t":
+                toggle(tab, name, cx - BTN_W / 2, y + 22, cap, cap_size=11.5)
+            tab.qlinks[13 + i - 4 * r] = C.index[name]
+        bounds.append("%d %d %d %d" % (x0, y - 2, x1 - x0, ROW_H + 4))
+    tab.qbounds = bounds
+
+
+def build_seq_ctrl(tab):
+    free_rows(tab, [
+        ("TIMING", [("k", "Seq Length", "LENGTH"), ("k", "Seq Div", "STEP LENGTH"), ("k", "Seq Swing", "SWING"), ("k", "Seq Gate", "GATE")]),
+        ("PROBABILITY / PLAY", [("k", "Seq Gate Prob", "GATE PROB"), ("k", "Seq Note Prob", "NOTE PROB"), ("t", "Seq Play", "PLAY"), ("t", "Seq At Play", "AT PLAY / AT KEY")]),
+        ("RECORD", [("t", "Seq Record", "RECORD"), ("t", "Seq Rest", "REST"), ("t", "Seq Tie", "TIE")]),
+    ])
+    d = ImageDraw.Draw(tab.bg)
+    y = Y0 + 3 * PITCH
+    section(tab.bg, CHEEK, y, W - CHEEK, y + ROW_H, "HOW IT PLAYS")
+    for k, ln in enumerate(["The sequence plays through PLAYMODE: M1 all four channels in unison, M2 / P1 / P2 the channels in turn, D1 / D2 the two units.",
+                            "AT KEY: it runs while a key is held, the key transposes it (C4, middle C, = as written).  AT PLAY: it runs on its own.",
+                            "RECORD: play notes to fill the steps from 1 (or the step playing); REST and TIE add those steps.  Clock: the MPC's, or INT CLOCK."]):
+        silk(tab.bg, CHEEK + 24, y + 28 + 28 * k, ln, 12.5, colour=SILK, kind="medium", anchor="lm")
+
+
+def build_seq(tab, page):
+    use_big(True)
+    bg = tab.bg
+    tab.bank = "RowTopDown"
+    cw = KCELL["S"][0]
+    SP = 118
+    section(bg, CHEEK, Y0, CHEEK + 4 * cw + 10, Y0 + 4 * SP + 6, "STEPS %d - %d" % (16 * page + 1, 16 * page + 16))
+    for r in range(4):
+        for c in range(4):
+            k = 16 * page + 4 * r + c
+            name = "Step %d" % (k + 1)
+            knob(tab, name, CHEEK + 5 + c * cw, Y0 + 6 + r * SP, "S", "STEP %d" % (k + 1))
+            tab.qlinks[13 + c - 4 * r] = C.index[name]
+    tab.qbounds = ["%d %d %d %d" % (CHEEK + 3, Y0 + 3 + r * SP, 4 * cw + 4, SP - 2) for r in range(4)]
+    x0 = CHEEK + 4 * cw + 24
+    x1 = W - CHEEK
+    section(bg, x0, Y0, x1, Y0 + ROW_H, "TRANSPORT")
+    slot = (x1 - x0) / 5
+    for i, (name, cap) in enumerate([("Seq Play", "PLAY"), ("Seq At Play", "AT PLAY"), ("Seq Record", "RECORD"), ("Seq Rest", "REST"), ("Seq Tie", "TIE")]):
+        toggle(tab, name, x0 + slot * (i + 0.5) - BTN_W / 2, Y0 + 22, cap, cap_size=11.5)
+    section(bg, x0, Y0 + PITCH, x1, Y0 + PITCH + ROW_H, "TIMING")
+    kx = x0 + 90
+    slot = (x1 - kx) / 4
+    for i, (name, cap) in enumerate([("Seq Length", "LENGTH"), ("Seq Div", "STEP LENGTH"), ("Seq Swing", "SWING"), ("Seq Gate", "GATE")]):
+        knob(tab, name, kx + slot * (i + 0.5) - KCELL["Z"][0] / 2, Y0 + PITCH + 2, "Z", cap)
+    section(bg, x0, Y0 + 2 * PITCH, x1, Y0 + 2 * PITCH + ROW_H, "PROBABILITY")
+    for i, (name, cap) in enumerate([("Seq Gate Prob", "GATE PROB"), ("Seq Note Prob", "NOTE PROB")]):
+        knob(tab, name, kx + slot * (i + 0.5) - KCELL["Z"][0] / 2, Y0 + 2 * PITCH + 2, "Z", cap)
+    silk(bg, kx + slot * 3, Y0 + 2 * PITCH + 56, "Press SEQ again for the", 12, colour=SILK_DIM, kind="medium")
+    silk(bg, kx + slot * 3, Y0 + 2 * PITCH + 74, "next 16 steps", 12, colour=SILK_DIM, kind="medium")
 
 
 def build_master(tab):
@@ -590,7 +672,7 @@ def build_setup(tab):
     tab.qbounds = ["%d %d %d %d" % (x_left + j * cw + 4, y0 - 2, cw - 8, pitch * kChannels) for j in range(4)]
 
 
-def page_buttons(img, b_on):
+def page_buttons(img, b_on, label=None):
     d = ImageDraw.Draw(img)
     n = len(BUTTONS)
     x0, x1 = CHEEK + 14, W - CHEEK - 14
@@ -609,7 +691,7 @@ def page_buttons(img, b_on):
             img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(5 * SS)))
             d = ImageDraw.Draw(img)
         d.rounded_rectangle(((lx - 10) * SS, (ly - 2.5) * SS, (lx + 10) * SS, (ly + 2.5) * SS), radius=2 * SS, fill=(255, 120, 100) if on else LED_OFF)
-        text(d, ((bx0 + bx1) / 2, by1 - 11), cap, 14, SILK if on else SILK_DIM, anchor="mm", spacing=1.2)
+        text(d, ((bx0 + bx1) / 2, by1 - 11), label if (on and label) else cap, 14, SILK if on else SILK_DIM, anchor="mm", spacing=1.2)
 
 
 # ----------------------------------------------------------------------------------------------------- build
@@ -631,19 +713,24 @@ def main():
             if f.endswith((".png", ".json")):
                 os.remove(os.path.join(d_, f))
 
-    for nm, (cw, chh, ks, *_r) in KCELL.items():
-        knob_strip(os.path.join(OUT, "knob_%s.png" % nm), ks)
+    for nm in sorted(set(STRIP.values())):
+        knob_strip(os.path.join(OUT, "knob_%s.png" % nm), KCELL[nm][2])
     for px in (64, 72, 76):
         knob_strip(os.path.join(OUT, "rot_%d.png" % px), px)
     push_button(os.path.join(OUT, "btl_on.png"), True, *BTN_L)
     push_button(os.path.join(OUT, "btl_off.png"), False, *BTN_L)
 
     tabs, qmaps, all_tabs = [], [], []
-    builders = [("VCO", build_vco), ("VCF/VCA", build_vcf), ("EG/LFO", build_eg), ("MASTER", build_master), ("SETUP", build_setup)]
-    for b, (name, fn) in enumerate(builders):
-        tab = Tab(name, b, {"VCF/VCA": "VCF / VCA", "EG/LFO": "EG / LFO"}.get(name, name))
+    builders = [("VCO", build_vco, 0, 0, "VCO", None), ("VCF/VCA", build_vcf, 1, 0, "VCF / VCA", None), ("EG/LFO", build_eg, 2, 0, "EG / LFO", None),
+                ("FX", build_fx, 3, 0, "EFFECTS - ONE PER CHANNEL", None)]
+    for pg in range(4):
+        builders.append(("SEQ %d-%d" % (16 * pg + 1, 16 * pg + 16), (lambda t, pg=pg: build_seq(t, pg)), 4, pg, "SEQUENCER  %d - %d" % (16 * pg + 1, 16 * pg + 16), "SEQ %d-%d" % (16 * pg + 1, 16 * pg + 16)))
+    builders.append(("SEQ CTRL", build_seq_ctrl, 4, 4, "SEQUENCER  CONTROLS", "SEQ CTRL"))
+    builders += [("MASTER", build_master, 5, 0, "MASTER", None), ("SETUP", build_setup, 6, 0, "SETUP", None)]
+    for name, fn, b, sub, header, label in builders:
+        tab = Tab(name, b, header, sub)
         fn(tab)
-        page_buttons(tab.bg, b)
+        page_buttons(tab.bg, b, label)
         all_tabs.append(tab)
 
     for w_, rh_ in C.rowimgs:
@@ -659,9 +746,9 @@ def main():
                    ("backgroundData", obj(("version", 1), ("focussed", obj(("version", 1), ("colour", argb(PANEL)), ("image", ""))),
                                           ("unfocussed", obj(("version", 1), ("colour", argb(PANEL)), ("image", ""))))),
                    ("ignoreMousePresses", False), ("disableCoarseDataWheel", False), ("componentsData", children))
-        tabs.append(obj(("version", 1), ("tabName", tab.name), ("fnKeyIndex", tab.button), ("fnKeySubIndex", 0), ("componentDefinition", root),
+        tabs.append(obj(("version", 1), ("tabName", tab.name), ("fnKeyIndex", tab.button), ("fnKeySubIndex", tab.sub), ("componentDefinition", root),
                         ("qlinkBoundsData", tab.qbounds)))
-        qmaps.append(obj(("Tab", tab.button + 1), ("SubTab", 1), ("Bank Direction", tab.bank),
+        qmaps.append(obj(("Tab", tab.button + 1), ("SubTab", tab.sub + 1), ("Bank Direction", tab.bank),
                          ("Q-Links", O([("Q-Link %d" % q, tab.qlinks[q]) for q in range(1, 17)]))))
 
     C.defs["knob overlay"] = knob_overlay("Unipolar")
@@ -705,7 +792,7 @@ def make_previews(all_tabs):
             if kind == "knob":
                 ks = KCELL[extra]
                 fr = int(round(v * (FRAMES - 1)))
-                s = img_of("knob_" + extra)
+                s = img_of("knob_" + STRIP[extra])
                 img.alpha_composite(s.crop((0, fr * ks[2], ks[2], (fr + 1) * ks[2])), (x + (ks[0] - ks[2]) // 2, y + ks[3]))
                 d.text((x + w / 2, y + ks[4] + (h - ks[4]) / 2), disp, font=f(ks[5] + 1, "medium"), fill=(236, 236, 232), anchor="mm")
             elif kind == "rot":
@@ -719,7 +806,7 @@ def make_previews(all_tabs):
                     img.alpha_composite(img_of("row_%d_%d_%s" % (w, rh, "on" if step == cur else "off")), (x, y + row * rh))
             elif kind == "toggle":
                 img.alpha_composite(img_of(extra + ("_on" if v >= 0.5 else "_off")), (x, y))
-        img.convert("RGB").save(os.path.join(PREVIEW, "%02d_%s.png" % (ti + 1, tab.name.replace("/", "_"))))
+        img.convert("RGB").save(os.path.join(PREVIEW, "%02d_%s.png" % (ti + 1, tab.name.replace("/", "_").replace(" ", "_"))))
 
 
 if __name__ == "__main__":
