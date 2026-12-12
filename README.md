@@ -41,6 +41,13 @@ width, auto pan, gate ...), a MIX and two parameters. They are the effects of No
 In Poly and Mono 2 modes the notes rotate over the channels, so a program that wants one sound sets the same effect on all
 four; a program can also give each voice a different one (FX Per Voice).
 
+## Random patch
+
+The RANDOM PATCH button (MASTER, and the third knob of the last Q-Link row) draws a new sound: it picks one of six kinds (pad, bass,
+lead, pluck, drone, sweep), then sets every channel's oscillator, filter, envelope, LFO, pan, tuning and effect around it, and
+sometimes adds sync, FM, glide or vibrato. Playmode, MIDI channels, master volume and tune, tempo, the sequencer and the steps are left
+alone. The button springs back at once, so a saved project never holds it pressed.
+
 ## Step sequencer
 
 Ported from Envoy (same author): 64 steps, each a note, a REST or a TIE; length 1-64; step length from 1/32 to 1/1 (including

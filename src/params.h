@@ -43,7 +43,8 @@ constexpr int seqParam(int field) { return kSeq0 + field; }
 constexpr int kSeqSteps = 64;
 constexpr int kStep0 = kSeq0 + kSeqFields;                          // step k: 0 rest, 1 tie, 2 + note (0..127)
 constexpr int stepParam(int k) { return kStep0 + k; }
-constexpr int kNumParams = kStep0 + kSeqSteps;
+constexpr int kRandom = kStep0 + kSeqSteps;                         // the RANDOM PATCH button (momentary)
+constexpr int kNumParams = kRandom + 1;
 constexpr int kStepRest = 0, kStepTie = 1;
 constexpr int kClockDivs = 16;
 

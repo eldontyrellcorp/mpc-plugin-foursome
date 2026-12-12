@@ -15,6 +15,7 @@
 #include "presets_gen.h"
 
 #include <array>
+#include <chrono>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -108,6 +109,7 @@ public:
         static const int kDefSeq[16] = { 0 + 2 + 48, 0, 12 + 50, 0 + 50, 0, 7 + 50, 0, 0 + 50, 12 + 50, 0, 10 + 50, 0, 7 + 50, 0, 3 + 50, 0 };
         for (int k = 0; k < kSeqSteps; ++k)
             addParam(mpc::intParam(("st" + std::to_string(k + 1)).c_str(), ("Step " + std::to_string(k + 1)).c_str(), 0, 129, k < 16 ? kDefSeq[k] : 0));
+        flag("rand", "Randomize", false);
 
         if (numParams() != kNumParams) mpc::log("Foursome: parameter count %d != %d", numParams(), (int)kNumParams);
         for (int i = 0; i < kNumParams; ++i) E_[i] = param(i).def;
@@ -194,6 +196,17 @@ public:
         if (panic_.exchange(false)) engine_.allNotesOff();
         tellHost();
         if (recStart_.exchange(false)) recPtr_ = 0;
+        {
+            const bool r = E_[kRandom] >= 0.5f;
+            if (r)
+            {
+                randomise();
+                setNormalised(kRandom, 0.0f);          // the button springs back at once: a saved project never holds it pressed
+                for (int i = 0; i < kNumParams; ++i) E_[i] = get(i);
+                engine_.snap();
+            }
+            prevRand_ = false;
+        }
         if (E_[seqParam(sqRestBtn)] >= 0.5f) { recordStep(kStepRest); setNormalised(seqParam(sqRestBtn), 0.0f); notify(seqParam(sqRestBtn)); }
         if (E_[seqParam(sqTieBtn)] >= 0.5f) { recordStep(kStepTie); setNormalised(seqParam(sqTieBtn), 0.0f); notify(seqParam(sqTieBtn)); }
 
@@ -287,6 +300,93 @@ private:
                 notifyHostParameterChanged(w * 32 + __builtin_ctz(bits));
     }
 
+    // ---- RANDOM PATCH: a new sound, drawn from one of six kinds (pad, bass, lead, pluck, drone, effect) so it is playable, not noise.
+    // The routing (playmode, MIDI channels), master settings and the sequencer are left alone. Runs in the audio thread: no allocation.
+    uint32_t rnd32() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return rng_; }
+    float rnd() { return (float)(rnd32() >> 8) * (1.0f / 16777216.0f); }
+    float rr(float a, float b) { return a + (b - a) * rnd(); }
+    float rlog(float a, float b) { return a * std::pow(b / a, rnd()); }
+    int ri(int n) { return (int)(rnd() * (float)n) % n; }
+    bool chance(float p) { return rnd() < p; }
+    void put(int i, float plain) { setNormalised(i, param(i).toNormalised(plain)); notify(i); }
+    static float cutKnob(float hz) { return 127.0f * std::log2(hz / 16.0f) / 9.97f; }
+    static float timeKnob(float s, float lo, float range) { return 127.0f * std::log(std::max(s, lo) / lo) / std::log(range); }
+
+    void randomise()
+    {
+        enum { Pad, Bass, Lead, Pluck, Drone, Sweep };
+        const int kind = ri(6);
+        // the base sound (the channels vary around it)
+        static const int waves[6][4] = { { wvSaw, wvSquare, wvTri, wvSaw }, { wvSaw, wvSquare, wvSine, wvSaw }, { wvSaw, wvSquare, wvSaw, wvSquare },
+                                         { wvSaw, wvSquare, wvTri, wvSaw }, { wvSaw, wvTri, wvSine, wvSquare }, { wvSaw, wvSquare, wvTri, wvNoise } };
+        static const int octs[6][4] = { { oc8, oc8, oc4, oc16 }, { oc16, oc16, ocSub32, oc8 }, { oc8, oc8, oc4, oc8 }, { oc8, oc8, oc4, oc16 }, { oc16, ocSub32, oc8, oc16 }, { oc8, oc16, oc4, oc8 } };
+        static const float cutLo[6] = { 800, 150, 1500, 400, 200, 150 }, cutHi[6] = { 5000, 900, 8000, 3000, 1500, 6000 };
+        static const float resHi[6] = { 40, 70, 50, 60, 70, 105 };
+        static const float egLo[6] = { 0.0f, 1.5f, 0.5f, 2.0f, -0.5f, -2.0f }, egHi[6] = { 1.5f, 4.0f, 2.5f, 4.5f, 1.0f, 4.0f };
+        static const float atkLo[6] = { 0.1f, 0.0005f, 0.0005f, 0.0005f, 0.5f, 0.0005f }, atkHi[6] = { 1.5f, 0.005f, 0.03f, 0.002f, 3.0f, 2.0f };
+        static const float decLo[6] = { 0.5f, 0.15f, 0.3f, 0.1f, 1.0f, 0.2f }, decHi[6] = { 2.0f, 0.5f, 1.0f, 0.5f, 3.0f, 2.0f };
+        static const float susLo[6] = { 80, 20, 70, 0, 127, 0 }, susHi[6] = { 120, 90, 120, 0, 127, 127 };
+        static const float relLo[6] = { 0.3f, 0.05f, 0.1f, 0.1f, 1.0f, 0.1f }, relHi[6] = { 2.0f, 0.2f, 0.5f, 0.6f, 4.0f, 3.0f };
+        const float baseCut = rlog(cutLo[kind], cutHi[kind]);
+        const float baseRes = rr(8.0f, resHi[kind]) * (chance(0.5f) ? 0.5f : 1.0f);
+        const float baseEg = rr(egLo[kind], egHi[kind]);
+        const float lfoDepth = chance(0.4f) ? rr(0.2f, 2.0f) : 0.0f, lfoHz = rlog(0.2f, 7.0f);
+        const bool vib = chance(0.3f), pwm = !vib && chance(0.4f);
+        const float spreadA = rr(10.0f, 60.0f);
+        const bool glide = (kind == Lead || kind == Bass) && chance(0.4f);
+        put(gDrive, rr(20.0f, 70.0f));
+        put(gBassLoss, kind == Bass || baseRes > 55.0f ? rr(20.0f, 70.0f) : rr(0.0f, 30.0f));
+        // an effect for every channel: the same on all of them, or one each
+        static const int fxs[] = { foursomefx::FxChorus, foursomefx::FxEnsemble, foursomefx::FxFlanger, foursomefx::FxPhaser, foursomefx::FxDelay, foursomefx::FxPingPong,
+                                   foursomefx::FxHall, foursomefx::FxPlate, foursomefx::FxRoom, foursomefx::FxDeepVerb, foursomefx::FxAmbience, foursomefx::FxChorusVerb,
+                                   foursomefx::FxDelayVerb, foursomefx::FxTapeEcho, foursomefx::FxDimension, foursomefx::FxMoodFilter, foursomefx::FxRotary,
+                                   foursomefx::FxAutoPan, foursomefx::FxDrive, foursomefx::FxVintagePitch, foursomefx::FxRichPlate };
+        const int nfx = (int)(sizeof fxs / sizeof fxs[0]);
+        const bool fxOn = chance(0.8f), fxEach = chance(0.3f);
+        const int fx0 = fxs[ri(nfx)];
+        const float fxMix = rr(18.0f, 45.0f), fxP1 = rr(15.0f, 85.0f), fxP2 = rr(25.0f, 75.0f);
+        for (int c = 0; c < kChannels; ++c)
+        {
+            const int i = c;
+            const int fxt = fxOn ? (fxEach ? fxs[ri(nfx)] : fx0) : foursomefx::FxOff;
+            put(fxParam(c, xType), (float)fxt); put(fxParam(c, xMix), fxMix); put(fxParam(c, xP1), fxP1); put(fxParam(c, xP2), fxP2);
+            auto P = [&](int f, float v) { put(chParam(c, f), v); };
+            int w = waves[kind][ri(4)];
+            if (w == wvTri) w = wvTri;
+            if (c == 0 && w == wvNoise) w = wvSaw;
+            P(fWave, (float)w);
+            P(fOctave, (float)octs[kind][c == 0 ? ri(2) : ri(4)]);
+            const float cut = baseCut * std::pow(2.0f, rr(-0.4f, 0.4f));
+            P(fCutoff, std::min(127.0f, std::max(20.0f, cutKnob(cut))));
+            P(fRes, std::min(127.0f, baseRes * rr(0.7f, 1.2f)));
+            P(fVcfEg, std::max(-63.0f, std::min(63.0f, 63.0f * (baseEg * rr(0.8f, 1.2f)) / 6.0f)));
+            P(fVcfLfo, lfoDepth * 127.0f / 4.0f);
+            P(fTrack, (kind == Bass || kind == Pluck || chance(0.4f)) ? 2.0f : (float)ri(2));
+            P(fAtk, timeKnob(rlog(atkLo[kind], atkHi[kind]), 0.0005f, 10000.0f));
+            P(fDec, timeKnob(rlog(decLo[kind], decHi[kind]), 0.002f, 5000.0f));
+            P(fSus, rr(susLo[kind], susHi[kind]));
+            P(fRel, timeKnob(rlog(relLo[kind], relHi[kind]), 0.002f, 5000.0f));
+            P(fVcaMode, (kind == Drone && chance(0.15f)) ? (float)vcaGate : (float)vcaEg);
+            P(fLfoWave, (float)(chance(0.15f) ? lwSH : (chance(0.6f) ? lwSine : (chance(0.5f) ? lwSaw : lwSquare))));
+            P(fLfoSpeed, timeKnob(lfoHz * rr(0.8f, 1.25f), 0.05f, 5000.0f));
+            P(fPan, (c % 2 == 0 ? -1.0f : 1.0f) * spreadA * (c < 2 ? 1.0f : 0.5f) * rr(0.6f, 1.0f));
+            P(fVol, 100.0f);
+            P(fTune, c == 0 ? 0.0f : (chance(0.15f) ? (float)(ri(5) - 2) * 2.0f + (chance(0.5f) ? 1.0f : 0.0f) : rr(-0.2f, 0.2f)));
+            P(fVcoEg, (kind == Pluck || kind == Sweep) && chance(0.3f) ? rr(-24.0f, 24.0f) * 63.0f / 36.0f : 0.0f);
+            P(fVcoLfo, vib ? 63.0f * std::sqrt(rr(0.05f, 0.4f) / 12.0f) : (pwm ? -rr(10.0f, 45.0f) : 0.0f));
+            P(fGlide, glide ? rr(10.0f, 40.0f) : 0.0f);
+            P(fAutoGlide, glide ? 1.0f : 0.0f);
+            const bool mod = i > 0;
+            const float pm = rnd();
+            P(fSync, mod && pm < 0.12f ? (float)syVco : (mod && pm < 0.16f ? (float)syLfo : (float)syOff));
+            if (mod && pm < 0.12f) P(fTune, rr(2.0f, 7.0f));
+            P(fFm, mod && chance(0.15f) ? (chance(0.5f) ? -rr(18.0f, 40.0f) : rr(12.0f, 40.0f)) : 0.0f);
+        }
+        notify(kRandom);
+    }
+
+    uint32_t rng_ = 2463534242u ^ (uint32_t)std::chrono::steady_clock::now().time_since_epoch().count();
+    bool prevRand_ = false;
     Engine engine_;
     std::atomic<bool> recStart_{ false };
     std::array<std::atomic<uint32_t>, (kNumParams + 31) / 32> notify_{};

@@ -101,6 +101,7 @@ struct Host
         else if (i == gBendRange) n = (v - 1.0f) / 11.0f;
         else if (i == kChannelSel) n = v / 3.0f;
         else if (i >= kFx0 && i < kSeq0) n = ((i - kFx0) % kPerFx == xType) ? v / (float)(foursomefx::kNumFx - 1) : v / 100.0f;
+        else if (i == kRandom) n = v;
         else if (i >= kSeq0)
         {
             const int f = i - kSeq0;
@@ -466,6 +467,33 @@ int main(int argc, char** argv)
         auto after = h.run(SR / 2);
         CHECK(rms(after) < 1e-3, "AT KEY: stops when the key is released (%.6f)", rms(after));
         h.set(seqParam(sqPlay), 0); h.set(gIntClock, 0);
+    }
+
+    // ---- RANDOM PATCH
+    {
+        h.resetAll(); h.set(gPlaymode, pmPoly1); h.set(chParam(1, fMidi), 0);
+        int silent = 0, loud = 0, nonfinite = 0, same = 0; double worstPk = 0; std::vector<double> cuts;
+        float prevCut = -1;
+        for (int n = 0; n < 60; ++n)
+        {
+            h.set(kRandom, 1); h.run(SR / 50); h.set(kRandom, 0); h.run(SR / 50);
+            std::vector<float> R; h.midi({ { 0x90, 48, 100 }, { 0x90, 55, 100 } }); auto L = h.runLR(SR * 6 / 5, R);
+            h.midi({ { 0x80, 48, 0 }, { 0x80, 55, 0 } }); h.run(SR / 2);
+            double pk = 0, e = 0; size_t from = SR / 8;
+            for (size_t k = 0; k < L.size(); ++k) { if (!std::isfinite(L[k]) || !std::isfinite(R[k])) ++nonfinite; pk = std::max(pk, (double)std::max(std::fabs(L[k]), std::fabs(R[k]))); if (k >= from) e += (double)L[k] * L[k] + (double)R[k] * R[k]; }
+            const double r = std::sqrt(e / (double)(2 * (L.size() - from)));
+            worstPk = std::max(worstPk, pk);
+            if (r < 0.003) ++silent;
+            if (r > 0.5) ++loud;
+            const float c = (float)rms(L);
+            if (std::fabs(c - prevCut) < 1e-7f) ++same;
+            prevCut = c;
+        }
+        CHECK(nonfinite == 0, "60 random patches: all finite");
+        CHECK(silent <= 3, "60 random patches: audible (%d silent)", silent);
+        CHECK(loud == 0 && worstPk < 1.5, "60 random patches: no blasts (peak %.2f)", worstPk);
+        CHECK(same <= 1, "each press makes a different patch (%d identical)", same);
+        CHECK(std::fabs(h.get(gPlaymode) - (float)pmPoly1 / 5.0f) < 1e-4f, "the routing (playmode) is left alone");
     }
 
     // ---- level and extremes

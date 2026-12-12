@@ -47,7 +47,7 @@ KCELL = {
 }
 STRIP = {"Z": "Z", "W": "Z", "S": "Z"}                # the film strip each cell uses
 BIPOLAR = {"VCO EG Int", "VCO LFO Int", "FM", "VCF EG Int", "Pan", "Tune"}
-MOMENTARY = {"Trig"}
+MOMENTARY = {"Trig", "Randomize"}
 BUTTONS = ["VCO", "VCF / VCA", "EG / LFO", "FX", "SEQ", "MASTER", "SETUP"]
 BTN_L = (62, 46)                           # the push button (TRIG, switches)
 MOD_Y = 568
@@ -607,7 +607,7 @@ def build_master(tab):
         ("MASTER", [("k", "Volume", "VOLUME"), ("k", "Master Tune", "MASTER TUNE"), ("t", "440 Hz", "440 Hz TONE"), ("k", "Bend Range", "BEND RANGE")]),
         ("FILTER CHARACTER", [("k", "Filter Drive", "DRIVE"), ("k", "Res Comp", "BASS COMP"), ("k", "Analog", "ANALOG")]),
         ("CLOCK", [("t", "Int Clock", "INT CLOCK"), ("k", "Tempo", "TEMPO")]),
-        ("PLAYMODE / SELECT", [("pm", "Playmode", "PLAYMODE"), ("sel", "Select", "SELECT  (1-4 NOTES, 5-16 SEQUENCES)")]),
+        ("PLAYMODE / SELECT", [("pm", "Playmode", "PLAYMODE"), ("sel", "Select", "SELECT  (1-4 NOTES, 5-16 SEQUENCES)"), ("t", "Randomize", "RANDOM PATCH")]),
     ]
     bounds = []
     for r, (title, its) in enumerate(rows):
