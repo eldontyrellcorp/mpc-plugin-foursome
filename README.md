@@ -31,7 +31,7 @@ other plugins; change them in `plugin.json` and `PluginInfo` together if you pre
   combined by giving them the same MIDI channel (*MIDI Ch*, default Omni).
 - **TRIG** per channel plays a note (SELECT 1-4) or one of 12 built-in sequences (SELECT 5-16); per-channel edit
   options (pitch bend, mod wheel PWM, aftertouch to filter, velocity, auto glide, legato, LFO clock sync) on SETUP.
-- 30 factory programs.
+- 80 factory programs (the last 50: 1 to 4 voices, FM, sync, LFO chains, self-oscillating filters, three sequence programs that need TRIG).
 
 ## UI
 
