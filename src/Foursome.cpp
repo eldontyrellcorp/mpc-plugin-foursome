@@ -325,7 +325,7 @@ private:
         static const float cutLo[6] = { 800, 150, 1500, 400, 200, 150 }, cutHi[6] = { 5000, 900, 8000, 3000, 1500, 6000 };
         static const float resHi[6] = { 40, 70, 50, 60, 70, 105 };
         static const float egLo[6] = { 0.0f, 1.5f, 0.5f, 2.0f, -0.5f, -2.0f }, egHi[6] = { 1.5f, 4.0f, 2.5f, 4.5f, 1.0f, 4.0f };
-        static const float atkLo[6] = { 0.1f, 0.0005f, 0.0005f, 0.0005f, 0.5f, 0.0005f }, atkHi[6] = { 1.5f, 0.005f, 0.03f, 0.002f, 3.0f, 2.0f };
+        static const float atkLo[6] = { 0.05f, 0.0005f, 0.0005f, 0.0005f, 0.15f, 0.0005f }, atkHi[6] = { 0.6f, 0.005f, 0.03f, 0.002f, 1.0f, 0.6f };
         static const float decLo[6] = { 0.5f, 0.15f, 0.3f, 0.1f, 1.0f, 0.2f }, decHi[6] = { 2.0f, 0.5f, 1.0f, 0.5f, 3.0f, 2.0f };
         static const float susLo[6] = { 80, 20, 70, 0, 127, 0 }, susHi[6] = { 120, 90, 120, 0, 127, 127 };
         static const float relLo[6] = { 0.3f, 0.05f, 0.1f, 0.1f, 1.0f, 0.1f }, relHi[6] = { 2.0f, 0.2f, 0.5f, 0.6f, 4.0f, 3.0f };

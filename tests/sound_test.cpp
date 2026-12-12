@@ -483,7 +483,7 @@ int main(int argc, char** argv)
             for (size_t k = 0; k < L.size(); ++k) { if (!std::isfinite(L[k]) || !std::isfinite(R[k])) ++nonfinite; pk = std::max(pk, (double)std::max(std::fabs(L[k]), std::fabs(R[k]))); if (k >= from) e += (double)L[k] * L[k] + (double)R[k] * R[k]; }
             const double r = std::sqrt(e / (double)(2 * (L.size() - from)));
             worstPk = std::max(worstPk, pk);
-            if (r < 0.003) ++silent;
+            if (pk < 0.02) ++silent;   // a pluck is short, so judge by the peak, not the tail
             if (r > 0.5) ++loud;
             const float c = (float)rms(L);
             if (std::fabs(c - prevCut) < 1e-7f) ++same;

@@ -47,7 +47,7 @@ KCELL = {
 }
 STRIP = {"Z": "Z", "W": "Z", "S": "Z"}                # the film strip each cell uses
 BIPOLAR = {"VCO EG Int", "VCO LFO Int", "FM", "VCF EG Int", "Pan", "Tune"}
-MOMENTARY = {"Trig", "Randomize"}
+MOMENTARY = {"Trig"}   # RANDOM PATCH is a plain tap button: no press from a momentary one reached the plugin (checked on the device)
 BUTTONS = ["VCO", "VCF / VCA", "EG / LFO", "FX", "SEQ", "MASTER", "SETUP"]
 BTN_L = (62, 46)                           # the push button (TRIG, switches)
 MOD_Y = 568
