@@ -174,7 +174,7 @@ Prog("FX Tape Wobble").all(Wave="Saw", Octave="8'", Cutoff=CUT(2200), Resonance=
     .ch(1, LFO_Speed=LFO(0.7)).ch(2, LFO_Speed=LFO(0.9)).ch(3, LFO_Speed=LFO(0.8)).ch(4, LFO_Speed=LFO(1.1)).spread().fx(CH, "Tape Echo", 25, 60, 40)
 Prog("FX Sci-Fi Sweep", "Mono 1").all(Wave="Saw", Octave="8'", Cutoff=CUT(300), Resonance=70, VCF_LFO_Int=LFOF(3.2), LFO_Wave="Saw", LFO_Speed=LFO(0.25), Attack=ATK(0.4), Sustain=127, Release=DEC(1.5)) \
     .ch(2, Tune=0.15, LFO_Speed=LFO(0.31)).ch(3, Tune=-0.15, LFO_Speed=LFO(0.19)).ch(4, Octave="16'", LFO_Speed=LFO(0.4)).spread().fx([1, 3], "Flanger", 45, 20, 60).fx([2, 4], "Hall", 25, DECAY(3), 50)
-Prog("FX Clock Gate", "Mono 1", Int_Clock=True, Tempo=120).all(Wave="Saw", Octave="8'", Cutoff=CUT(250), Resonance=55, VCF_LFO_Int=LFOF(3.5), LFO_Wave="Square", LFO_Clock_Sync=True, Sustain=127, Attack=0, Release=DEC(0.15)) \
+Prog("FX Clock Gate", "Mono 1", Tempo=120).all(Wave="Saw", Octave="8'", Cutoff=CUT(250), Resonance=55, VCF_LFO_Int=LFOF(3.5), LFO_Wave="Square", LFO_Clock_Sync=True, Sustain=127, Attack=0, Release=DEC(0.15)) \
     .ch(1, LFO_Speed=72).ch(2, LFO_Speed=72, Tune=0.12).ch(3, LFO_Speed=88, Octave="16'").ch(4, LFO_Speed=104, Octave="4'").spread().fx(CH, "Delay", 22, DIV("1/8D"), 35)
 
 # ---- 30-79: the voices bank, rewritten
@@ -266,7 +266,7 @@ Prog("CZ Pitch Dive").all(Wave="Triangle", Octave="8'", VCO_EG_Int=VEG(-30), Cut
     .ch(1, Decay=DEC(0.35)).ch(2, Decay=DEC(0.5)).ch(3, Decay=DEC(0.7)).ch(4, Decay=DEC(1.0)).spread((-40, -14, 14, 40)).fx(CH, "Delay", 22, DIV("1/8"), 35)
 Prog("CZ Spec Rain").all(Wave="Sine", Octave="4'", VCO_LFO_Int=VIB(12), LFO_Wave="S&H", Cutoff=127, Decay=DEC(0.5), Sustain=0, Release=DEC(0.3), Attack=0) \
     .ch(1, LFO_Speed=LFO(8)).ch(2, LFO_Speed=LFO(11)).ch(3, LFO_Speed=LFO(14)).ch(4, LFO_Speed=LFO(17)).spread((-60, -20, 20, 60)).fx(CH, "Plate", 35, DECAY(3, "Plate"), 65)
-Prog("CZ Gated Rave", "Mono 1", Int_Clock=True, Tempo=132).all(Wave="Saw", Octave="8'", Cutoff=CUT(260), Resonance=60, VCF_LFO_Int=LFOF(3.4), LFO_Wave="Square", LFO_Clock_Sync=True, Sustain=127, Attack=0, Release=DEC(0.15)) \
+Prog("CZ Gated Rave", "Mono 1", Tempo=132).all(Wave="Saw", Octave="8'", Cutoff=CUT(260), Resonance=60, VCF_LFO_Int=LFOF(3.4), LFO_Wave="Square", LFO_Clock_Sync=True, Sustain=127, Attack=0, Release=DEC(0.15)) \
     .ch(1, LFO_Speed=72).ch(2, LFO_Speed=72, Tune=0.12).ch(3, LFO_Speed=88, Octave="16'").ch(4, LFO_Speed=104, Octave="4'").spread().fx(CH, "Delay", 20, DIV("1/8D"), 40)
 Prog("CZ Duo Duel", "Duo 1").ch(1, Wave="Square", Octave="8'", Cutoff=CUT(3500)).ch(2, Wave="Saw", Octave="8'", Sync="VCO", VCO_EG_Int=VEG(10), Cutoff=CUT(4500), Resonance=22, Decay=DEC(0.8), Sustain=70) \
     .ch(3, Wave="Sine", Octave="16'", Cutoff=127).ch(4, Wave="Saw", Octave="16'", FM=FMP(5), Cutoff=CUT(420), Resonance=40, VCF_EG_Int=EG(2.4), Decay=DEC(0.4), Sustain=40).spread((-40, -10, 10, 40)).fx(CH, "Delay", 20, DIV("1/8D"), 35)
@@ -278,39 +278,39 @@ Prog("CZ Tidal Drone", "Mono 1", Analog=100).ch(1, Wave="Sine", Octave="32'", Cu
     .ch(3, Wave="Saw", Octave="16'", Cutoff=CUT(300), Resonance=65, VCF_LFO_Int=LFOF(2.2), LFO_Wave="Sine", LFO_Speed=LFO(0.1)).ch(4, Wave="Noise", Cutoff=CUT(600), Resonance=100, Track="100%", VCF_LFO_Int=LFOF(0.6), LFO_Wave="Sine", LFO_Speed=LFO(0.14), Volume=60) \
     .all(Attack=ATK(2.0), Sustain=127, Release=DEC(3.0)).spread((-50, -15, 15, 50)).fx([2, 3, 4], "Deep Verb", 40, DECAY(6, "Deep Verb"), 40)
 # ---- 76-79: the step sequencer (the keys start it and transpose it: C4 plays the notes as written)
-Prog("SQ Pulse Mach", "Mono 1", Int_Clock=True, Tempo=124).mute([2, 3, 4]).ch(1, Wave="Square", Octave="8'", Cutoff=CUT(500), Resonance=55, VCF_EG_Int=EG(3.3), Decay=DEC(0.14), Sustain=0, Release=DEC(0.08), Track="50%", Volume=127) \
+Prog("SQ Pulse Mach", "Mono 1", Tempo=124).mute([2, 3, 4]).ch(1, Wave="Square", Octave="8'", Cutoff=CUT(500), Resonance=55, VCF_EG_Int=EG(3.3), Decay=DEC(0.14), Sustain=0, Release=DEC(0.08), Track="50%", Volume=127) \
     .seq("C2 C2 C3 C2 . C2 C3 . C2 C2 C3 C2 . C2 A#1 .", "1/16", 55).fx(1, "Delay", 22, DIV("1/8D"), 35)
-Prog("SQ Acid Arp", "Mono 1", Int_Clock=True, Tempo=132, Filter_Drive=70, Res_Comp=60).mute([2, 3, 4]).ch(1, Wave="Saw", Octave="8'", Cutoff=CUT(260), Resonance=92, VCF_EG_Int=EG(4.0), Decay=DEC(0.2), Sustain=0, Release=DEC(0.08), Glide=35, Auto_Glide=True, Volume=127) \
+Prog("SQ Acid Arp", "Mono 1", Tempo=132, Filter_Drive=70, Res_Comp=60).mute([2, 3, 4]).ch(1, Wave="Saw", Octave="8'", Cutoff=CUT(260), Resonance=92, VCF_EG_Int=EG(4.0), Decay=DEC(0.2), Sustain=0, Release=DEC(0.08), Glide=35, Auto_Glide=True, Volume=127) \
     .seq("C2 . C3 C2 D#2 - C3 G2 . C2 A#2 C3 . G2 C3 D#3", "1/16", 50).fx(1, "Delay", 25, DIV("1/8D"), 40)
-Prog("SQ Oct Bounce", "Mono 2", Int_Clock=True, Tempo=118).all(Wave="Saw", Octave="8'", Cutoff=CUT(600), Resonance=40, VCF_EG_Int=EG(3.2), Decay=DEC(0.16), Sustain=0, Release=DEC(0.12), Track="100%").ch([2, 4], Wave="Square") \
+Prog("SQ Oct Bounce", "Mono 2", Tempo=118).all(Wave="Saw", Octave="8'", Cutoff=CUT(600), Resonance=40, VCF_EG_Int=EG(3.2), Decay=DEC(0.16), Sustain=0, Release=DEC(0.12), Track="100%").ch([2, 4], Wave="Square") \
     .spread((-50, 50, -20, 20)).seq("C3 C4 C3 C4 G3 G4 G3 G4 F3 F4 F3 F4 D#3 D#4 D#3 D#4", "1/16", 40).fx(CH, "Ping-Pong", 25, DIV("1/8D"), 40)
-Prog("SQ Fifths FM", "Mono 1", Int_Clock=True, Tempo=110).ch(1, Wave="Sine", Octave="8'", Tune=3.5, Cutoff=127, Decay=DEC(0.3), Sustain=0, Volume=0).ch(2, Wave="Sine", Octave="8'", FM=FMP(12), Cutoff=127, Decay=DEC(0.9), Sustain=0, Release=DEC(0.8)) \
+Prog("SQ Fifths FM", "Mono 1", Tempo=110).ch(1, Wave="Sine", Octave="8'", Tune=3.5, Cutoff=127, Decay=DEC(0.3), Sustain=0, Volume=0).ch(2, Wave="Sine", Octave="8'", FM=FMP(12), Cutoff=127, Decay=DEC(0.9), Sustain=0, Release=DEC(0.8)) \
     .mute([3, 4]).seq("C3 G3 C4 G3 C3 G3 D4 G3 C3 G3 C4 G3 A#2 F3 A#3 F3", "1/8", 70).fx(2, "Plate", 30, DECAY(2.5, "Plate"), 60)
 
 # ---- 80-99: appended - more sequences, and one effect per voice
-Prog("SQ Berlin Pulse", "Mono 1", Int_Clock=True, Tempo=118).ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Square", Octave="8'", Tune=0.1).all(Cutoff=CUT(700), Resonance=45, VCF_EG_Int=EG(2.6), Decay=DEC(0.16), Sustain=0, Release=DEC(0.1), VCF_LFO_Int=LFOF(0.5), LFO_Speed=LFO(0.2)) \
+Prog("SQ Berlin Pulse", "Mono 1", Tempo=118).ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Square", Octave="8'", Tune=0.1).all(Cutoff=CUT(700), Resonance=45, VCF_EG_Int=EG(2.6), Decay=DEC(0.16), Sustain=0, Release=DEC(0.1), VCF_LFO_Int=LFOF(0.5), LFO_Speed=LFO(0.2)) \
     .mute([3, 4]).spread((-25, 25, 0, 0)).seq("C2 C2 G2 C2 D#2 C2 G2 A#1 C2 C2 G2 C2 F2 C2 G2 D#2", "1/16", 45).fx(1, "Delay", 22, DIV("1/8D"), 40).fx(2, "Plate", 18, DECAY(2, "Plate"), 55)
-Prog("SQ Techno Stab", "Mono 1", Int_Clock=True, Tempo=128).all(Wave="Saw", Octave="8'", Cutoff=CUT(800), Resonance=26, VCF_EG_Int=EG(3.0), Decay=DEC(0.16), Sustain=0, Release=DEC(0.12), Track="100%") \
+Prog("SQ Techno Stab", "Mono 1", Tempo=128).all(Wave="Saw", Octave="8'", Cutoff=CUT(800), Resonance=26, VCF_EG_Int=EG(3.0), Decay=DEC(0.16), Sustain=0, Release=DEC(0.12), Track="100%") \
     .ch(2, Tune=3).ch(3, Tune=7).ch(4, Tune=-2).spread((-35, -10, 10, 35)).seq("C3 . . C3 . . C3 . C3 . . . D#3 . . .", "1/16", 30).fx(CH, "Plate", 18, DECAY(1.5, "Plate"), 55)
-Prog("SQ Trance Gate", "Mono 1", Int_Clock=True, Tempo=138, Analog=100).all(Wave="Saw", Octave="8'", Cutoff=CUT(2200), Resonance=20, VCF_EG_Int=EG(1.2), Decay=DEC(0.12), Sustain=60, Release=DEC(0.05)) \
+Prog("SQ Trance Gate", "Mono 1", Tempo=138, Analog=100).all(Wave="Saw", Octave="8'", Cutoff=CUT(2200), Resonance=20, VCF_EG_Int=EG(1.2), Decay=DEC(0.12), Sustain=60, Release=DEC(0.05)) \
     .ch(1, Tune=-0.2).ch(2, Tune=-0.07).ch(3, Tune=0.07).ch(4, Tune=0.2).spread((-60, -20, 20, 60)).seq("A2 A2 A2 A2 A2 A2 A2 A2 F2 F2 F2 F2 G2 G2 G2 G2", "1/16", 42).fx([1, 2], "Delay", 22, DIV("1/8D"), 40).fx([3, 4], "Chorus", 28, 22, 55)
-Prog("SQ Bass Walk", "Mono 1", Int_Clock=True, Tempo=104, Filter_Drive=45).ch(1, Wave="Saw", Octave="8'", Cutoff=CUT(320), Resonance=34, VCF_EG_Int=EG(3.0), Decay=DEC(0.3), Sustain=40, Release=DEC(0.1), Track="100%") \
+Prog("SQ Bass Walk", "Mono 1", Tempo=104, Filter_Drive=45).ch(1, Wave="Saw", Octave="8'", Cutoff=CUT(320), Resonance=34, VCF_EG_Int=EG(3.0), Decay=DEC(0.3), Sustain=40, Release=DEC(0.1), Track="100%") \
     .ch(2, Wave="Sine", Octave="16'", Cutoff=127, Sustain=127, Volume=80).mute([3, 4]).seq("C2 . C2 D#2 . F2 . G2 . G2 A#2 . G2 F2 D#2 .", "1/8", 70)
-Prog("SQ Dub Chords", "Mono 1", Int_Clock=True, Tempo=76).all(Wave="Saw", Octave="8'", Cutoff=CUT(700), Resonance=30, VCF_EG_Int=EG(2.4), Decay=DEC(0.3), Sustain=0, Release=DEC(0.2), Track="100%") \
+Prog("SQ Dub Chords", "Mono 1", Tempo=76).all(Wave="Saw", Octave="8'", Cutoff=CUT(700), Resonance=30, VCF_EG_Int=EG(2.4), Decay=DEC(0.3), Sustain=0, Release=DEC(0.2), Track="100%") \
     .ch(2, Tune=3).ch(3, Tune=7).ch(4, Tune=10).spread((-30, -10, 10, 30)).seq("C3 . . . . . D#3 . . . . . G3 . . .", "1/8", 40).fx(CH, "Tape Echo", 42, 62, 55)
-Prog("SQ Random Notes", "Mono 1", Int_Clock=True, Tempo=112).ch(1, Wave="Triangle", Octave="4'").ch(2, Wave="Sine", Octave="4'", Tune=0.08).all(Cutoff=CUT(6000), Resonance=14, VCF_EG_Int=EG(0.8), Decay=DEC(0.35), Sustain=0, Release=DEC(0.4)) \
+Prog("SQ Random Notes", "Mono 1", Tempo=112).ch(1, Wave="Triangle", Octave="4'").ch(2, Wave="Sine", Octave="4'", Tune=0.08).all(Cutoff=CUT(6000), Resonance=14, VCF_EG_Int=EG(0.8), Decay=DEC(0.35), Sustain=0, Release=DEC(0.4)) \
     .mute([3, 4]).spread((-45, 45, 0, 0)).seq("C3 D#3 F3 G3 A#3 C4 D#4 F4 C3 D#3 F3 G3 A#3 C4 D#4 G4", "1/16", 30, Note_Prob=40, Gate_Prob=82).fx([1, 2], "Ping-Pong", 32, DIV("1/8D"), 45)
-Prog("SQ Ping Chords", "Mono 2", Int_Clock=True, Tempo=100).ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Square", Octave="8'").ch(3, Wave="Saw", Octave="4'").ch(4, Wave="Triangle", Octave="8'") \
+Prog("SQ Ping Chords", "Mono 2", Tempo=100).ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Square", Octave="8'").ch(3, Wave="Saw", Octave="4'").ch(4, Wave="Triangle", Octave="8'") \
     .all(Cutoff=CUT(1600), Resonance=24, VCF_EG_Int=EG(1.2), Attack=ATK(0.01), Decay=DEC(0.5), Sustain=40, Release=DEC(0.4)).spread((-60, 60, -25, 25)) \
     .seq("C3 G3 D#4 G3 A#2 F3 A#3 F3 G#2 D#3 G#3 D#3 G2 D3 G3 D3", "1/8T", 55).fx(CH, "Ping-Pong", 28, DIV("1/8"), 45)
-Prog("SQ Sync Arp", "Mono 1", Int_Clock=True, Tempo=126).ch(1, Wave="Square", Octave="8'", Cutoff=127, Volume=0).ch(2, Wave="Saw", Octave="8'", Sync="VCO", Tune=4, VCO_EG_Int=VEG(9), Cutoff=CUT(4500), Resonance=20, Decay=DEC(0.14), Sustain=0, Release=DEC(0.1)) \
+Prog("SQ Sync Arp", "Mono 1", Tempo=126).ch(1, Wave="Square", Octave="8'", Cutoff=127, Volume=0).ch(2, Wave="Saw", Octave="8'", Sync="VCO", Tune=4, VCO_EG_Int=VEG(9), Cutoff=CUT(4500), Resonance=20, Decay=DEC(0.14), Sustain=0, Release=DEC(0.1)) \
     .mute([3, 4]).seq("C3 D#3 G3 C4 D#4 C4 G3 D#3 C3 F3 G#3 C4 F4 C4 G#3 F3", "1/16", 60).fx(2, "Delay", 28, DIV("1/8D"), 40)
-Prog("SQ Wobble Bass", "Mono 1", Int_Clock=True, Tempo=140, Filter_Drive=55, Res_Comp=40).ch(1, Wave="Saw", Octave="16'", Cutoff=CUT(220), Resonance=62, VCF_LFO_Int=LFOF(3.0), LFO_Wave="Sine", LFO_Clock_Sync=True, LFO_Speed=72, Sustain=127, Release=DEC(0.08)) \
+Prog("SQ Wobble Bass", "Mono 1", Tempo=140, Filter_Drive=55, Res_Comp=40).ch(1, Wave="Saw", Octave="16'", Cutoff=CUT(220), Resonance=62, VCF_LFO_Int=LFOF(3.0), LFO_Wave="Sine", LFO_Clock_Sync=True, LFO_Speed=72, Sustain=127, Release=DEC(0.08)) \
     .ch(2, Wave="Square", Octave="16'", Cutoff=CUT(200), Resonance=50, VCF_LFO_Int=LFOF(2.6), LFO_Wave="Sine", LFO_Clock_Sync=True, LFO_Speed=72, Sustain=127, Tune=0.1, Volume=90).mute([3, 4]) \
     .seq("C2 - - - C2 - - - D#2 - - - F2 - A#1 -", "1/8", 95).fx(1, "Drive", 25, 40, 55)
-Prog("SQ Fifth Arp", "Mono 1", Int_Clock=True, Tempo=96).ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Saw", Octave="8'", Tune=0.1).ch(3, Wave="Triangle", Octave="4'").ch(4, Wave="Square", Octave="16'", Volume=80) \
+Prog("SQ Fifth Arp", "Mono 1", Tempo=96).ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Saw", Octave="8'", Tune=0.1).ch(3, Wave="Triangle", Octave="4'").ch(4, Wave="Square", Octave="16'", Volume=80) \
     .all(Cutoff=CUT(1500), Resonance=26, VCF_EG_Int=EG(1.5), Decay=DEC(0.5), Sustain=70, Release=DEC(0.5)).spread((-45, -15, 15, 45)).seq("C2 G2 C3 G2 C2 G2 D3 G2 A#1 F2 A#2 F2 G#1 D#2 G#2 D#2", "1/8", 90).fx(CH, "Chorus Verb", 25, DECAY(2.5, "Chorus Verb"), 50)
-Prog("SQ FM Marimba", "Mono 1", Int_Clock=True, Tempo=120).ch(1, Wave="Sine", Octave="8'", Cutoff=127, Decay=DEC(0.12), Sustain=0, Volume=0).ch(2, Wave="Sine", Octave="4'", FM=FMP(10), Cutoff=127, Decay=DEC(0.3), Sustain=0, Release=DEC(0.25)).mute([3, 4]) \
+Prog("SQ FM Marimba", "Mono 1", Tempo=120).ch(1, Wave="Sine", Octave="8'", Cutoff=127, Decay=DEC(0.12), Sustain=0, Volume=0).ch(2, Wave="Sine", Octave="4'", FM=FMP(10), Cutoff=127, Decay=DEC(0.3), Sustain=0, Release=DEC(0.25)).mute([3, 4]) \
     .seq("C3 D#3 G3 A#3 G3 D#3 C3 D#3 F3 G#3 C4 G#3 F3 G#3 G3 D#3", "1/16", 35).fx(2, "Room", 24, 45, 55)
 
 Prog("FX Per Voice").ch(1, Wave="Saw", Octave="8'").ch(2, Wave="Square", Octave="8'").ch(3, Wave="Saw", Octave="8'").ch(4, Wave="Triangle", Octave="8'") \

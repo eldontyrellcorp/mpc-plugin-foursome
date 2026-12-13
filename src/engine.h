@@ -26,7 +26,7 @@ struct Performance
     float wheel = 0.0f;         // 0..1
     float pressure = 0.0f;      // 0..1
     double bpm = 120.0;
-    bool playing = false, ppqValid = false;
+    bool playing = false, ppqValid = false, tempoValid = false;
     double ppq = 0.0;           // song position at the start of the chunk
 };
 
@@ -237,7 +237,7 @@ public:
     bool stepSeqActive() const { return E_[seqParam(sqPlay)] >= 0.5f; }
 
     // sequencer clock: called per host sample from render() through control(); tempo from the host or the internal clock
-    float beatsPerSecond() const { return (float)((useHostClock() ? perf_.bpm : (double)E_[gTempo]) / 60.0); }
+    float beatsPerSecond() const { return (float)((E_[gIntClock] < 0.5f && perf_.tempoValid ? perf_.bpm : (double)E_[gTempo]) / 60.0); }
     bool useHostClock() const { return E_[gIntClock] < 0.5f && perf_.playing; }
 
 private:
@@ -419,12 +419,17 @@ private:
         const long long abs = (long long)pair * 2 + second;
         const double start = pair * 2.0 * L + (second ? 2.0 * sw * L : 0.0);
         const double len = second ? 2.0 * (1.0 - sw) * L : 2.0 * sw * L;
+        const bool hostLocked = useHostClock() && perf_.ppqValid;
         if (abs != seqStepAbs_)
         {
+            const bool first = seqStepAbs_ < 0 && !seqSounding_;
+            const bool late = hostLocked && first && (q - start) > 0.15 * len;   // started mid-step: wait for the next grid step
             seqStepAbs_ = abs;
+            if (late) return;
             seqGateOff_ = -1.0;
             const int n = std::max(1, std::min(kSeqSteps, (int)std::lround(E_[seqParam(sqLen)])));
-            const int pos = (int)(seqCount_ % n);
+            // host-locked: the pattern position follows the song position, so recording, playback and loops stay aligned
+            const int pos = hostLocked ? (int)(((abs % n) + n) % n) : (int)(seqCount_ % n);
             ++seqCount_;
             seqCur_ = pos;
             const double g = 0.0625 + 0.9375 * (double)E_[seqParam(sqGate)] / 100.0;
