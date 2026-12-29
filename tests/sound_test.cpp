@@ -514,6 +514,23 @@ int main(int argc, char** argv)
         }
         CHECK(fin && worst < 2.0, "60 random patches: finite, peak %.2f", worst);
     }
+    // ---- MIDI CC: a strip's own controls answer on the MIDI channel it listens to; the global ones on any
+    {
+        h.resetAll();
+        h.choice(chParam(0, fMidi), 2, 17);          // strip 1 listens to MIDI channel 2
+        h.choice(chParam(1, fMidi), 3, 17);          // strip 2 to channel 3
+        const float c2 = h.get(chParam(1, fCutoff));
+        h.midi({ { 0xB1, 74, 127 } }); h.run(256);               // CC 74 (cutoff) on channel 2
+        CHECK(std::fabs(h.get(chParam(0, fCutoff)) - 1.0f) < 0.01f, "CC 74 on MIDI channel 2 moves strip 1's cutoff (%.2f)", h.get(chParam(0, fCutoff)));
+        CHECK(std::fabs(h.get(chParam(1, fCutoff)) - c2) < 0.01f, "...and not strip 2's, which listens to channel 3");
+        h.midi({ { 0xB2, 74, 0 } }); h.run(256);
+        CHECK(std::fabs(h.get(chParam(1, fCutoff))) < 0.01f && std::fabs(h.get(chParam(0, fCutoff)) - 1.0f) < 0.01f, "CC 74 on channel 3 moves strip 2 only");
+        h.midi({ { 0xB5, 3, 0 } }); h.run(256);
+        CHECK(std::fabs(h.get(gVolume)) < 0.01f, "CC 3 (master volume) answers on any channel");
+        h.midi({ { 0xB1, 21, 127 } }); h.run(256);
+        CHECK(std::fabs(h.get(chParam(0, fVcaMode)) - 1.0f) < 0.01f, "CC 21 at 127 puts strip 1's VCA MODE on its last position");
+    }
+
     // write a demo
     h.resetAll(); h.set(gAnalog, 0); h.set(gPlaymode, pmPoly1); setAll(h, fCutoff, 60); setAll(h, fRes, 80);
     { auto x = play(h, { 48, 55, 60, 63 }, 2500, 0, 0); release(h, { 48, 55, 60, 63 }); writeWav(outdir + "/foursome_demo.wav", x); }

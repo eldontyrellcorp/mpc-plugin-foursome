@@ -19,6 +19,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -114,6 +115,7 @@ public:
         if (numParams() != kNumParams) mpc::log("Foursome: parameter count %d != %d", numParams(), (int)kNumParams);
         for (int i = 0; i < kNumParams; ++i) E_[i] = param(i).def;
         engine_.bind(E_);
+        buildCcMap();
         addPresets();
     }
 
@@ -241,12 +243,114 @@ private:
         info.name = "Foursome";
         info.vendor = "Stephane Schmitz";
         info.uniqueId = MPC_FOURCC('S', 'z', 'F', 's');          // == plugin.json "uid"
-        info.version = 1010;                                      // 1.0.1.0
+        info.version = 1100;      // 1.1.0.0
         info.isInstrument = true;
         info.numInputs = 0;
         info.numOutputs = 2;
         info.tailSamples = 0;
         return info;
+    }
+
+    // MIDI CC -> control, by the control's name. The standard "sound controller" numbers where one fits, the rest on
+    // numbers the MIDI spec leaves undefined or general purpose. A name that starts "Ch# " is each channel strip's
+    // own control: the CC moves it on every strip that listens to the event's MIDI channel (or to all, OMNI), so four
+    // MIDI channels play and tweak four sounds. The others (master volume, tune, tempo, sequencer) answer on any channel.
+    // CC 1 (mod wheel) and CC 120/123 (all notes off) are handled apart. Keep README.md's table in step.
+    struct CcMap { int cc; const char* name; };
+    static const CcMap* ccMap(int& n)
+    {
+        static const CcMap map[] = {
+            {3, "Volume"},
+            {5, "Ch# Glide"},
+            {7, "Ch# Volume"},
+            {9, "Ch# Wave"},
+            {10, "Ch# Pan"},
+            {14, "Ch# Octave"},
+            {15, "Ch# VCO EG Int"},
+            {16, "Ch# Sync"},
+            {17, "Ch# FM"},
+            {18, "Ch# VCF EG Int"},
+            {19, "Ch# VCF LFO Int"},
+            {20, "Ch# Track"},
+            {21, "Ch# VCA Mode"},
+            {22, "Ch# LFO Wave"},
+            {23, "Ch# FX P1"},
+            {24, "Ch# FX P2"},
+            {25, "Ch# Trig"},
+            {26, "Ch# Pitch Bend"},
+            {27, "Ch# Mod Wheel PWM"},
+            {28, "Ch# Aftertouch VCF"},
+            {29, "Ch# Velocity"},
+            {30, "Ch# Auto Glide"},
+            {31, "Ch# Legato"},
+            {71, "Ch# Resonance"},
+            {72, "Ch# Release"},
+            {73, "Ch# Attack"},
+            {74, "Ch# Cutoff"},
+            {75, "Ch# Decay"},
+            {76, "Ch# LFO Speed"},
+            {77, "Ch# VCO LFO Int"},
+            {79, "Ch# Sustain"},
+            {80, "Ch# LFO Clock Sync"},
+            {81, "Master Tune"},
+            {82, "Playmode"},
+            {83, "Filter Drive"},
+            {85, "Res Comp"},
+            {86, "Int Clock"},
+            {87, "Tempo"},
+            {89, "Bend Range"},
+            {90, "Analog"},
+            {91, "Ch# FX Mix"},
+            {94, "Ch# Tune"},
+            {102, "Seq Play"},
+            {103, "Seq At Play"},
+            {104, "Seq Gate"},
+            {105, "Seq Swing"}
+        };
+        n = (int)(sizeof(map) / sizeof(map[0]));
+        return map;
+    }
+    void buildCcMap()
+    {
+        for (auto& row : ccParam_) row.fill(-1);
+        int n = 0;
+        const CcMap* map = ccMap(n);
+        for (int k = 0; k < n; ++k)
+        {
+            const bool strip = std::strncmp(map[k].name, "Ch# ", 4) == 0;
+            ccGlobal_[(size_t)map[k].cc] = !strip;
+            for (int c = 0; c < (strip ? kChannels : 1); ++c)
+            {
+                const std::string want = strip ? "Ch" + std::to_string(c + 1) + " " + (map[k].name + 4) : std::string(map[k].name);
+                for (int i = 0; i < numParams(); ++i)
+                    if (param(i).name == want) { ccParam_[(size_t)map[k].cc][(size_t)c] = (short)i; break; }
+                if (ccParam_[(size_t)map[k].cc][(size_t)c] < 0) mpc::log("Foursome: CC %d: no parameter %s", map[k].cc, want.c_str());
+            }
+        }
+    }
+
+    // A controller moves its control (and the host's screen with it); a switch takes its position from an equal part
+    // of 0..127.
+    void controlChange(int midiChannel, int cc, int value)
+    {
+        if (cc < 0 || cc > 127) return;
+        const float x = (float)std::max(0, std::min(127, value)) / 127.0f;
+        for (int c = 0; c < kChannels; ++c)
+        {
+            const int i = ccParam_[(size_t)cc][(size_t)c];
+            if (i < 0) continue;
+            if (!ccGlobal_[(size_t)cc])
+            {
+                const int listens = (int)std::lround(E_[chParam(c, fMidi)]);      // 0 = omni, 1..16
+                if (listens != 0 && listens != midiChannel + 1) continue;
+            }
+            const mpc::Param& p = param(i);
+            const int steps = p.kind == mpc::Param::Kind::Choice ? (int)p.choices.size() : (p.kind == mpc::Param::Kind::Bool ? 2 : 0);
+            setNormalised(i, steps >= 2 ? (float)std::max(0, std::min(steps - 1, (int)(x * (float)steps))) / (float)(steps - 1) : x);
+            E_[i] = get(i);
+            notify(i);
+            if (ccGlobal_[(size_t)cc]) break;
+        }
     }
 
     void handleMidi(const mpc::MidiEvent& e)
@@ -260,6 +364,7 @@ private:
         {
             if (e.data[1] == 1) wheel_ = e.data[2] / 127.0f;
             else if (e.data[1] == 120 || e.data[1] == 123) engine_.allNotesOff();
+            else controlChange(e.channel(), e.data[1], e.data[2]);
         }
     }
 
@@ -399,6 +504,8 @@ private:
     float E_[kNumParams] = {};
     float bend_ = 0.0f, wheel_ = 0.0f, pressure_ = 0.0f;
     std::atomic<bool> panic_{ false };
+    std::array<std::array<short, kChannels>, 128> ccParam_{};   // CC -> the parameter, per channel strip
+    std::array<bool, 128> ccGlobal_{};                           // the CC's control is not a strip's own
 };
 
 MPC_PLUGIN_ENTRY(Foursome)

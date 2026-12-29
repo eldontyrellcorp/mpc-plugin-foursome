@@ -87,6 +87,48 @@ knobs being channels 1-4 (VCO: Tune, Glide, EG Int, LFO Int; VCF / VCA: Cutoff, 
 Decay, Sustain, Release; FX: Type, Mix, Param 1, Param 2; SETUP: MIDI Ch, Pitch Bend, Mod Wheel, Aftertouch). On SEQ each bank is a
 row of four steps; on MASTER and SEQ CTRL each bank is a row of the screen. The active bank is outlined on screen.
 
+## MIDI controllers
+
+Foursome answers MIDI CC messages: the control moves on screen and in the sound, and the MPC's parameter display follows.
+A switch takes its position from an equal part of 0 to 127. Where the MIDI specification has a standard number for the job,
+Foursome uses it (5 glide, 7 volume, 10 pan, 71 resonance, 74 cutoff, 73/75/79/72 attack, decay, sustain, release, 76 LFO
+speed, 77 vibrato depth as the VCO LFO amount, 91 effect mix, 94 detune as the tune); the other controls sit on numbers it leaves
+undefined or general purpose.
+
+**Channels.** Each of the four channels has its own controls. A CC arrives on a MIDI channel and moves the control of every
+channel that listens to it (*MIDI Ch* on the SETUP page; Omni listens to all): four MIDI channels tweak four sounds. Controls
+named in the table without "Ch" (below: Volume, Master Tune, Playmode, Filter Drive, Res Comp, Int Clock, Tempo, Bend Range,
+Analog, Seq ...) are global and answer on any MIDI channel. CC 7 is each channel's own volume; the master volume is CC 3.
+
+| CC | Control | | CC | Control |
+|---|---|---|---|---|
+| 3 | Volume | | 71 | Resonance |
+| 5 | Glide | | 72 | Release |
+| 7 | Volume | | 73 | Attack |
+| 9 | Wave (switch) | | 74 | Cutoff |
+| 10 | Pan | | 75 | Decay |
+| 14 | Octave (switch) | | 76 | LFO Speed |
+| 15 | VCO EG Int | | 77 | VCO LFO Int |
+| 16 | Sync (switch) | | 79 | Sustain |
+| 17 | FM | | 80 | LFO Clock Sync (switch) |
+| 18 | VCF EG Int | | 81 | Master Tune |
+| 19 | VCF LFO Int | | 82 | Playmode (switch) |
+| 20 | Track (switch) | | 83 | Filter Drive |
+| 21 | VCA Mode (switch) | | 85 | Res Comp |
+| 22 | LFO Wave (switch) | | 86 | Int Clock (switch) |
+| 23 | FX P1 | | 87 | Tempo |
+| 24 | FX P2 | | 89 | Bend Range |
+| 25 | Trig (switch) | | 90 | Analog |
+| 26 | Pitch Bend (switch) | | 91 | FX Mix |
+| 27 | Mod Wheel PWM (switch) | | 94 | Tune |
+| 28 | Aftertouch VCF (switch) | | 102 | Seq Play (switch) |
+| 29 | Velocity (switch) | | 103 | Seq At Play (switch) |
+| 30 | Auto Glide (switch) | | 104 | Seq Gate |
+| 31 | Legato (switch) | | 105 | Seq Swing (switch) |
+
+Also, as before: the mod wheel (CC 1) and all notes off (CC 120 / 123).
+Controls not in the table (the sequencer's steps and buttons, the effect types, Randomize) are for the MPC's own automation.
+
 ## Build and test
 
     python3 tools/build.py            # arm32 + arm64 + native test build + validation
@@ -112,6 +154,14 @@ Pitch bend, mod wheel and aftertouch apply to every channel regardless of its MI
 
 **Not verified on hardware:** how the touch UI feels and fits on the MPC screen (only rendered previews were
 checked, `preview/`; the Q-Link bank order was set from the SDK documentation, not tried on the device), and CPU load on the MPC (not measured; everything runs at 2x oversampling).
+
+## Changes
+
+**1.1.0**
+- MIDI CC control: 46 controllers move the knobs and switches, per MIDI channel, with the standard numbers where the MIDI specification has one. The screen and the MPC's parameter display follow. See "MIDI controllers".
+- The parameters are unchanged (same numbers): projects saved with 1.0.x load as they were.
+
+Earlier versions: see the GitHub releases.
 
 ## License
 
